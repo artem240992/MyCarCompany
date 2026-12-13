@@ -22,7 +22,7 @@ public class DemandManager : MonoBehaviour
 
     // ---- Настройка бонуса за уровень ----
     [Header("Влияние улучшений на спрос")]
-    [SerializeField] private float demandBonusPerLevel = 0.1f; // 10% за уровень
+    [SerializeField] private float demandBonusPerLevel = 0.1f;
 
     private float interactiveNewsMultiplier = 1f;
 
@@ -72,92 +72,87 @@ public class DemandManager : MonoBehaviour
     // ======================== ОСНОВНОЙ МЕТОД ОБНОВЛЕНИЯ СПРОСА ========================
 
     public void UpdateDemand()
+{
+    if (economy == null || tech == null) return;
+
+    UpdateNewsMultipliers();
+
+    List<CarBlueprint> allCars = GetAllPossibleCars();
+    if (allCars == null || allCars.Count == 0) return;
+
+    float reputationModifier = Mathf.Clamp(1f + (economy.Reputation - 50) / 100f, 0.5f, 1.5f);
+    float avgPrice = CalculateAverageMarketPrice(allCars);
+    float difficultyModifier = CarCompanyManager.Instance.DifficultyManager.CurrentDemandModifier;
+
+    // 🎄 Общая сезонность (sin-волна по месяцам)
+    float seasonalModifier = economy.GetSeasonalDemandModifier();
+
+    foreach (CarBlueprint car in allCars)
     {
-        // Обновляем множители новостей (устанавливаем car.newsMultiplier)
-        UpdateNewsMultipliers();
+        if (car == null) continue;
 
-        List<CarBlueprint> allCars = GetAllPossibleCars();
-        if (allCars == null || allCars.Count == 0) return;
+        // CurrentDemandMultiplier = baseDemand * newsMultiplier (без сезонности — см. CarBlueprint)
+        float baseDemand = car.CurrentDemandMultiplier;
+        float priceFactor = CalculatePriceFactor(car, avgPrice);
 
-        // 1. Репутация игрока
-        float reputationModifier = Mathf.Clamp(1f + (economy.Reputation - 50) / 100f, 0.5f, 1.5f);
-
-        // 2. Средняя цена по рынку
-        float avgPrice = CalculateAverageMarketPrice(allCars);
-
-        // 3. Множитель сложности
-        float difficultyModifier = CarCompanyManager.Instance.DifficultyManager.CurrentDemandModifier;
-
-        foreach (CarBlueprint car in allCars)
+        float marketingBonus = 1f;
+        float brandModifier = 1f;
+        if (MarketingManager.Instance != null)
         {
-            if (car == null) continue;
-
-            // ----- БАЗОВЫЙ СПРОС (уже включает сезонность и новости) -----
-            float baseDemand = car.CurrentDemandMultiplier;
-
-            // ----- ЦЕНОВОЙ ФАКТОР -----
-            float priceFactor = CalculatePriceFactor(car, avgPrice);
-
-            // ----- МАРКЕТИНГ -----
-            float marketingBonus = 1f;
-            float brandModifier = 1f;
-            if (MarketingManager.Instance != null)
-            {
-                marketingBonus = MarketingManager.Instance.GetDemandModifierForCar(car.carName);
-                brandModifier = MarketingManager.Instance.GetBrandModifier();
-            }
-
-            // ----- ДАВЛЕНИЕ КОНКУРЕНТОВ (доля рынка) -----
-            float competitorPressure = CalculateCompetitorPressure(car);
-
-            // ----- ШТРАФ ОТ КОНКУРЕНТНЫХ ДЕЙСТВИЙ -----
-            float penalty = 1f;
-            if (demandPenalties.TryGetValue(car.carName, out float p))
-                penalty = p;
-
-            // ----- ТЮНИНГ -----
-            float tuningModifier = car.GetTuningDemandModifier();
-
-            // ----- ВРЕМЕННЫЙ БОНУС (инвестиции) -----
-            float boost = temporaryBoost;
-
-            // ----- БОНУС ЗА УРОВЕНЬ УЛУЧШЕНИЯ -----
-            float levelBonus = 1f + car.currentLevel * demandBonusPerLevel;
-
-            // ----- ИТОГОВЫЙ СПРОС -----
-            float finalDemand = baseDemand * interactiveNewsMultiplier*GetElectricDemandModifier(car)
-                * priceFactor
-                * marketingBonus
-                * brandModifier
-                * (1f - competitorPressure)
-                * penalty
-                * tuningModifier
-                * reputationModifier
-                * boost
-                * levelBonus
-                * difficultyModifier;   // <-- добавлен множитель сложности
-
-            // Ограничиваем разумными пределами
-            finalDemand = Mathf.Clamp(finalDemand, 0.3f, 2.5f);
-
-            // Сохраняем спрос в правильное место
-            if (car.currentLevel > 0 && car.levels != null && car.currentLevel - 1 < car.levels.Length)
-            {
-                car.levels[car.currentLevel - 1].demandMultiplier = finalDemand;
-            }
-            else
-            {
-                car.demandMultiplier = finalDemand;
-            }
+            marketingBonus = MarketingManager.Instance.GetDemandModifierForCar(car.carName);
+            brandModifier = MarketingManager.Instance.GetBrandModifier();
         }
 
-        ui.UpdateCarCards();
-        ui.UpdateMoneyLabels();
+        float competitorPressure = CalculateCompetitorPressure(car);
+
+        float penalty = 1f;
+        if (demandPenalties.TryGetValue(car.carName, out float p))
+            penalty = p;
+
+        float tuningModifier = car.GetTuningDemandModifier();
+        float boost = temporaryBoost;
+        float levelBonus = 1f + car.currentLevel * demandBonusPerLevel;
+
+        // 🎄 Зимний модификатор по типу машины (внедорож/спорт/груз)
+        float winterMultiplier = GetWinterSeasonalMultiplier(car);
+
+        float finalDemand = baseDemand
+            * interactiveNewsMultiplier
+            * GetElectricDemandModifier(car)
+            * priceFactor
+            * marketingBonus
+            * brandModifier
+            * (1f - competitorPressure)
+            * penalty
+            * tuningModifier
+            * reputationModifier
+            * boost
+            * levelBonus
+            * difficultyModifier
+            * seasonalModifier
+            * winterMultiplier;
+
+        finalDemand = Mathf.Clamp(finalDemand, 0.3f, 2.5f);
+
+        if (car.currentLevel > 0 && car.levels != null && car.currentLevel - 1 < car.levels.Length)
+        {
+            car.levels[car.currentLevel - 1].demandMultiplier = finalDemand;
+        }
+        else
+        {
+            car.demandMultiplier = finalDemand;
+        }
     }
+
+    ui?.UpdateCarCards();
+    ui?.UpdateMoneyLabels();
+}
 
     private void UpdateNewsMultipliers()
     {
         var allCars = GetAllPossibleCars();
+        if (allCars == null) return;
+
         bool newsActive = NewsManager.Instance != null && NewsManager.Instance.IsNewsActive;
         float importance = newsActive ? NewsManager.Instance.CurrentImportance : 0f;
         DifficultyManager.DifficultyLevel difficulty = CarCompanyManager.Instance.DifficultyManager.CurrentDifficulty;
@@ -185,6 +180,44 @@ public class DemandManager : MonoBehaviour
         }
     }
 
+    // ==========================================
+    // 🎄 СЕЗОННЫЙ МОДИФИКАТОР ПО ТИПУ МАШИНЫ
+    // ==========================================
+
+    /// <summary>
+    /// Возвращает множитель спроса от зимнего сезона для конкретного типа машины.
+    /// Работает только в декабре–январе (месяцы 12, 1).
+    /// </summary>
+    public float GetWinterSeasonalMultiplier(CarBlueprint car)
+    {
+        if (car == null || car.carType == null) return 1f;
+
+        int month = GameTimeManager.Instance != null
+            ? GameTimeManager.Instance.currentMonth
+            : 1;
+
+        bool isWinter = (month == 12 || month == 1);
+        if (!isWinter) return 1f;
+
+        string type = car.carType.typeName?.ToLower() ?? "";
+
+        if (type.Contains("внедорож") || type.Contains("suv") || type.Contains("кроссов"))
+            return 1.15f;
+
+        if (type.Contains("спорт") || type.Contains("sport") || type.Contains("купе"))
+            return 0.90f;
+
+        if (type.Contains("груз") || type.Contains("truck"))
+            return 1.10f;
+
+        return 1f;
+    }
+
+    public float ApplyWinterDemandModifier(CarBlueprint car, float baseDemand)
+    {
+        return baseDemand * GetWinterSeasonalMultiplier(car);
+    }
+
     // ======================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ========================
 
     private float CalculateAverageMarketPrice(List<CarBlueprint> cars)
@@ -201,19 +234,16 @@ public class DemandManager : MonoBehaviour
         return count > 0 ? sum / count : 100f;
     }
 
-
     public float GetElectricDemandModifier(CarBlueprint car)
     {
         if (car == null || !car.isElectric) return 1f;
-        
-        // Временно: если менеджера нет, инфраструктура считается развитой на 50%
-        float coverage = 0.5f; 
+
+        float coverage = 0.5f;
         if (ChargingManager.Instance != null)
             coverage = ChargingManager.Instance.GetGlobalCoverage();
-            
+
         return 0.7f + 0.3f * coverage;
     }
-
 
     private float CalculatePriceFactor(CarBlueprint car, float avgPrice)
     {
@@ -226,7 +256,7 @@ public class DemandManager : MonoBehaviour
 
     private float CalculateCompetitorPressure(CarBlueprint car)
     {
-        if (car == null || competitor.Competitors == null) return 0f;
+        if (car == null || competitor == null || competitor.Competitors == null) return 0f;
 
         float totalPressure = 0f;
         foreach (var comp in competitor.Competitors)
@@ -243,9 +273,9 @@ public class DemandManager : MonoBehaviour
     private List<CarBlueprint> GetAllPossibleCars()
     {
         var all = new List<CarBlueprint>();
-        if (tech.AvailableCars != null)
+        if (tech != null && tech.AvailableCars != null)
             all.AddRange(tech.AvailableCars);
-        if (tech.Technologies != null)
+        if (tech != null && tech.Technologies != null)
         {
             foreach (var t in tech.Technologies)
                 if (t != null && t.unlockedCar != null && !all.Contains(t.unlockedCar))
@@ -257,26 +287,35 @@ public class DemandManager : MonoBehaviour
     public float GetDemandModifierForCar(string carName)
     {
         var all = GetAllPossibleCars();
-        var car = all.FirstOrDefault(c => c.carName == carName);
-        if (car != null)
-            return car.CurrentDemandMultiplier;
-        return 1f;
+        if (all == null) return 1f;
+        var car = all.FirstOrDefault(c => c != null && c.carName == carName);
+        return car != null ? car.CurrentDemandMultiplier : 1f;
     }
 
     public void RecordDemandHistory()
     {
         var allCars = GetAllPossibleCars();
-        Debug.Log($"RecordDemandHistory: найдено машин {allCars?.Count ?? 0}");
         if (allCars == null || allCars.Count == 0) return;
 
         foreach (var car in allCars)
         {
             if (car == null) continue;
+
             float currentDemand = car.CurrentDemandMultiplier;
+
+            // 🛡 Защита от «мусорных» значений (цена вместо спроса и т.п.)
+            if (currentDemand < 0.1f || currentDemand > 10f)
+            {
+                Debug.LogWarning($"[Demand] {car.carName}: некорректный спрос {currentDemand}, пропускаем");
+                continue;
+            }
+
+            currentDemand = ApplyWinterDemandModifier(car, currentDemand);
+
+            if (car.demandHistory == null) car.demandHistory = new List<float>();
             car.demandHistory.Add(currentDemand);
             if (car.demandHistory.Count > 12)
                 car.demandHistory.RemoveAt(0);
-            Debug.Log($"Машина {car.carName}: добавлен спрос {currentDemand}, теперь {car.demandHistory.Count} записей");
         }
     }
 }

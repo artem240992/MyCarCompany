@@ -250,25 +250,25 @@
     </ui:VisualElement>
 
     <!-- Settings -->
-    <ui:VisualElement name="SettingsOverlay" class="overlay">
-        <ui:VisualElement name="SettingsWindow" class="window settings-window">
-            <ui:VisualElement class="window-header">
-                <ui:Label text="Настройки сложности" class="window-title" tooltip="Измените сложность игры (применится после перезагрузки)"/>
-                <ui:Button text="✕" name="CloseSettingsButton" class="close-button" tooltip="Закрыть окно"/>
-            </ui:VisualElement>
-            <ui:Label text="Выберите уровень сложности:" class="settings-subtitle"/>
-            <ui:Button text="Easy" name="EasyButton" class="difficulty-button" tooltip="Лёгкий уровень: цены снижены, конкуренты слабее"/>
-            <ui:Button text="Normal" name="NormalButton" class="difficulty-button" tooltip="Обычный уровень: стандартные настройки"/>
-            <ui:Button text="Hard" name="HardButton" class="difficulty-button difficulty-button-last" tooltip="Тяжёлый уровень: цены выше, конкуренты агрессивнее"/>
+<ui:VisualElement name="SettingsOverlay" class="overlay">
+    <ui:VisualElement name="SettingsWindow" class="window settings-window">
+        <ui:VisualElement class="window-header">
+            <ui:Label text="Настройки сложности" class="window-title" tooltip="Измените сложность игры (применится после перезагрузки)"/>
+            <ui:Button text="✕" name="CloseSettingsButton" class="close-button" tooltip="Закрыть окно"/>
+        </ui:VisualElement>
+        <ui:Label text="Выберите уровень сложности:" class="settings-subtitle"/>
+        <ui:Button text="Easy" name="EasyButton" class="difficulty-button" tooltip="Лёгкий уровень: цены снижены, конкуренты слабее"/>
+        <ui:Button text="Normal" name="NormalButton" class="difficulty-button" tooltip="Обычный уровень: стандартные настройки"/>
+        <ui:Button text="Hard" name="HardButton" class="difficulty-button difficulty-button-last" tooltip="Тяжёлый уровень: цены выше, конкуренты агрессивнее"/>
 
-            <!-- ИСПРАВЛЕНО: Удален дубликат MusicToggle, оставлен один блок с двумя переключателями -->
-                        <!-- Настройки (Музыка и Тема на разных строках) -->
-            <ui:VisualElement style="flex-direction: column; margin-top: 16px; padding-top: 12px; border-top-width: 1px; border-top-color: #aaa; align-items: flex-start;">
-                <ui:Toggle name="MusicToggle" label="Включить музыку" style="color: black; -unity-font-style: bold; font-size: 16px; margin-bottom: 8px;" tooltip="Включить/выключить фоновую музыку"/>
-                <ui:Toggle name="ThemeToggle" label="Темная тема" style="color: black; -unity-font-style: bold; font-size: 16px;" tooltip="Переключить темную/светлую тему"/>
-            </ui:VisualElement>
+        <!-- Настройки (Музыка, Тема, Новогодняя тема) -->
+        <ui:VisualElement style="flex-direction: column; margin-top: 16px; padding-top: 12px; border-top-width: 1px; border-top-color: #aaa; align-items: flex-start;">
+            <ui:Toggle name="MusicToggle" label="Включить музыку" style="color: black; -unity-font-style: bold; font-size: 16px; margin-bottom: 8px;" tooltip="Включить/выключить фоновую музыку"/>
+            <ui:Toggle name="ThemeToggle" label="Темная тема" style="color: black; -unity-font-style: bold; font-size: 16px; margin-bottom: 8px;" tooltip="Переключить темную/светлую тему"/>
+            <ui:Toggle name="NewYearThemeToggle" label="🎄 Новогоднее оформление" style="color: black; -unity-font-style: bold; font-size: 16px;" tooltip="Включить новогоднюю тему оформления"/>
         </ui:VisualElement>
     </ui:VisualElement>
+</ui:VisualElement>
 
     <!-- Competitors -->
     <ui:VisualElement name="CompetitorsOverlay" class="overlay">

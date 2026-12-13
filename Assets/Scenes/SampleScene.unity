@@ -755,6 +755,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2034876894}
+  - component: {fileID: 2034876895}
   m_Layer: 5
   m_Name: UIDocument
   m_TagString: Untagged
@@ -777,6 +778,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2034876895
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2034876891}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 19102, guid: 0000000000000000e000000000000000, type: 0}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.UIElements.UIDocument
+  m_PanelSettings: {fileID: 0}
+  m_ParentUI: {fileID: 0}
+  sourceAsset: {fileID: 0}
+  m_SortingOrder: 0
+  m_Position: 0
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_WorldSpaceCollider: {fileID: 0}
 --- !u!1 &2044430355
 GameObject:
   m_ObjectHideFlags: 0
@@ -794,6 +818,7 @@ GameObject:
   - component: {fileID: 2044430364}
   - component: {fileID: 2044430365}
   - component: {fileID: 2044430366}
+  - component: {fileID: 2044430367}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Player
@@ -995,6 +1020,20 @@ MonoBehaviour:
   businessTaxRate: 0.1
   salaryTaxRate: 0.13
   chargingStations: []
+--- !u!114 &2044430367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2044430355}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3090bc798452c644a6e6dc863f87765, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NewYearSnowController
+  snowflakeCount: 25
+  fallSpeed: 40
 --- !u!1 &2144086935
 GameObject:
   m_ObjectHideFlags: 0

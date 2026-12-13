@@ -313,18 +313,18 @@ public class CarBlueprint : ScriptableObject
                 ? levels[currentLevel - 1].demandMultiplier 
                 : demandMultiplier;
 
-            // Определяем массив сезонных множителей:
-            // если задан carType и у него есть массив, берём оттуда, иначе из своих seasonalDemandMultipliers
-            float[] seasonalArray = (carType != null && carType.seasonalDemandMultipliers != null && carType.seasonalDemandMultipliers.Length == 12)
-                ? carType.seasonalDemandMultipliers
-                : seasonalDemandMultipliers;
+            // 🛡 Защита от «мусорных» значений (если в ScriptableObject случайно стоит цена)
+            if (baseDemand < 0.1f || baseDemand > 10f)
+            {
+                Debug.LogWarning($"[CarBlueprint] {carName}: некорректный demandMultiplier = {baseDemand}, сбрасываем на 1.0");
+                baseDemand = 1f;
+                demandMultiplier = 1f;
+                if (levels != null && currentLevel > 0 && currentLevel - 1 < levels.Length)
+                    levels[currentLevel - 1].demandMultiplier = 1f;
+            }
 
-            int currentMonth = GameTimeManager.Instance?.currentMonth ?? 1;
-            float seasonalFactor = 1.0f;
-            if (seasonalArray != null && seasonalArray.Length == 12)
-                seasonalFactor = seasonalArray[currentMonth - 1];
-
-            return baseDemand * newsMultiplier * seasonalFactor;
+            // Сезонность применяется в DemandManager, здесь — только базовый спрос и новости
+            return baseDemand * newsMultiplier;
         }
     }
 }

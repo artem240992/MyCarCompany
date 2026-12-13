@@ -23,6 +23,9 @@
             <ui:DropdownField name="DifficultyDropdown" choices="Easy, Normal, Hard" index="1" style="margin-bottom: 5px;"/>
             <ui:Label name="CurrentDifficultyLabel" text="Текущая сложность: Normal" style="color: rgb(180, 180, 180); font-size: 14px; margin-bottom: 15px;"/>
 
+            <!-- 🎄 НОВОЕ: Новогоднее оформление -->
+            <ui:Toggle name="NewYearThemeToggle" text="🎄 Новогоднее оформление" style="color: white; font-size: 16px; margin-bottom: 20px;"/>
+
             <!-- Кнопки: Сохранить и Назад -->
             <ui:VisualElement style="flex-direction: row; justify-content: space-between;">
                 <ui:Button name="SaveButton" text="Сохранить" style="flex-grow: 1; margin-right: 5px; color: white; font-size: 18px; background-color: rgb(30, 120, 30); padding: 10px;"/>

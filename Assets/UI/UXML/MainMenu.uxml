@@ -1,22 +1,35 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements"
          xsi="http://www.w3.org/2001/XMLSchema-instance"
          editor-extension-mode="False">
-    <Style src="project://database/Assets/UI/USS/MainMenu.uss?fileID=...&amp;guid=...&amp;type=3#MainMenu"/>
 
     <ui:VisualElement name="MainMenuRoot" class="main-menu-root">
 
-        <!-- Фон: градиент + декоративные полосы -->
+        <!-- ==================== ФОН ==================== -->
         <ui:VisualElement class="bg-layer bg-gradient"/>
         <ui:VisualElement class="bg-layer bg-grid"/>
 
-        <!-- Машина, проезжающая по низу -->
+        <!-- ==================== 🎄 НОВОГОДНИЙ СЛОЙ ==================== -->
+        <ui:VisualElement name="NewYearLayer" class="new-year-layer" style="display: none;">
+            <ui:Label text="❄" class="snowflake" style="left: 5%;  top: 10%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 15%; top: 40%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 30%; top: 20%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 45%; top: 60%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 60%; top: 15%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 75%; top: 50%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 88%; top: 25%;"/>
+            <ui:Label text="❄" class="snowflake" style="left: 95%; top: 70%;"/>
+            <ui:Label text="🎄" class="tree" style="right: 3%; bottom: 8%;"/>
+            <ui:Label text="🎅" class="santa" style="left: 3%; bottom: 8%;"/>
+        </ui:VisualElement>
+
+        <!-- ==================== ДОРОГА С МАШИНАМИ ==================== -->
         <ui:VisualElement class="road">
             <ui:Label text="🚗" class="car car-1"/>
             <ui:Label text="🚙" class="car car-2"/>
             <ui:Label text="🏎️" class="car car-3"/>
         </ui:VisualElement>
 
-        <!-- Центральный блок -->
+        <!-- ==================== ЦЕНТРАЛЬНЫЙ БЛОК ==================== -->
         <ui:VisualElement class="menu-content">
 
             <!-- Логотип -->
@@ -28,13 +41,11 @@
 
             <!-- Кнопки меню -->
             <ui:VisualElement class="menu-buttons">
-
                 <ui:Button name="NewGameButton" text="🎮  Новая игра" class="menu-btn primary"/>
                 <ui:Button name="ContinueButton" text="💾  Продолжить" class="menu-btn"/>
                 <ui:Button name="SettingsMenuButton" text="⚙️  Настройки" class="menu-btn"/>
                 <ui:Button name="AchievementsMenuButton" text="🏆  Достижения" class="menu-btn"/>
                 <ui:Button name="ExitButton" text="🚪  Выход" class="menu-btn danger"/>
-
             </ui:VisualElement>
 
             <!-- Подвал -->
@@ -45,19 +56,33 @@
 
         </ui:VisualElement>
 
-        <!-- Оверлей настроек (появляется поверх) -->
+        <!-- ==================== ОВЕРЛЕЙ НАСТРОЕК ==================== -->
         <ui:VisualElement name="SettingsOverlay" class="settings-overlay" style="display: none;">
             <ui:VisualElement class="settings-window">
+
                 <ui:Label text="Настройки" class="settings-title"/>
+
+                <!-- Музыка -->
                 <ui:VisualElement class="settings-row">
                     <ui:Label text="Музыка" class="settings-label"/>
                     <ui:Toggle name="MusicToggle" value="true"/>
                 </ui:VisualElement>
+
+                <!-- Звук -->
                 <ui:VisualElement class="settings-row">
                     <ui:Label text="Звук" class="settings-label"/>
                     <ui:Slider name="VolumeSlider" low-value="0" high-value="1" value="0.7"/>
                 </ui:VisualElement>
+
+                <!-- 🎄 Новогоднее оформление -->
+                <ui:VisualElement class="settings-row">
+                    <ui:Label text="🎄 Новогоднее оформление" class="settings-label"/>
+                    <ui:Toggle name="NewYearThemeToggle" value="false"/>
+                </ui:VisualElement>
+
+                <!-- Кнопка закрытия -->
                 <ui:Button name="CloseSettingsButton" text="Закрыть" class="menu-btn"/>
+
             </ui:VisualElement>
         </ui:VisualElement>
 

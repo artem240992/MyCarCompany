@@ -14,6 +14,9 @@ public class UIManager : MonoBehaviour
     private Toggle musicToggle;
     private Label newsTitleLabel;
     private Toggle themeToggle;
+
+    private Toggle newYearToggle;
+
     private bool isDarkTheme = false;
     private Label newsDescriptionLabel;
     private Label newsImportanceLabel;
@@ -723,9 +726,21 @@ public class UIManager : MonoBehaviour
 
         public void Initialize(UIDocument document)
     {
+        if (document == null) { Debug.LogError("[UIManager] UIDocument == null"); return; }
+            // Защита от повторной инициализации того же документа
+        if (uiDoc == document && root != null)
+        {
+            Debug.LogWarning("[UIManager] Повторная инициализация того же UIDocument — пропускаем");
+            return;
+        }
+
+        uiDoc = document;
+        root = uiDoc.rootVisualElement;
+        if (root == null) { Debug.LogError("[UIManager] rootVisualElement == null"); return; }
         uiDoc = document;
         if (uiDoc == null) { Debug.LogError("UIDocument не передан!"); return; }
         root = uiDoc.rootVisualElement;
+        Debug.Log($"[UIManager] UIDocument source: {uiDoc.visualTreeAsset?.name ?? "NULL"}");
         if (root == null) return;
 
         // ==========================================
@@ -834,6 +849,24 @@ public class UIManager : MonoBehaviour
         
         // Применяем тему при запуске
         ApplyTheme(isDarkTheme);
+
+        // ==========================================
+        // 🎄 НОВОГОДНЯЯ ТЕМА
+        // ==========================================
+        newYearToggle = root.Q<Toggle>("NewYearThemeToggle");
+        if (newYearToggle != null)
+        {
+            newYearToggle.SetValueWithoutNotify(ThemeManager.IsNewYearEnabled);
+            newYearToggle.RegisterValueChangedCallback(evt => ThemeManager.SetNewYear(evt.newValue));
+            Debug.Log("[UIManager] NewYearThemeToggle привязан");
+        }
+        else
+        {
+            Debug.LogWarning("[UIManager] NewYearThemeToggle НЕ найден в UXML — добавьте тоггл в SettingsOverlay");
+        }
+
+        // Применяем новогоднюю тему (или снимаем) ко всему root
+        ThemeManager.ApplyTo(root);
 
         mainPanel = root.Q<VisualElement>("MainPanel");
         reputationLabel = root.Q<Label>("ReputationLabel");
@@ -2025,7 +2058,12 @@ public class UIManager : MonoBehaviour
 
     private void TryBuyConveyorUpgrade()
     {
+        int oldLevel = economy.ConveyorLevel;
         economy.BuyConveyorUpgrade();
+        if (economy.ConveyorLevel > oldLevel)
+        {
+            FireworkEffect.PlayAtScreenCenter();
+        }
         UpdateWarehouseLabels();
         UpdateProductionButtonsState();
         UpdateUpgradeUI();
@@ -2551,7 +2589,12 @@ public class UIManager : MonoBehaviour
             inflationLabel.text = $"Инфляция: {(economy.basePriceMultiplier - 1f) * 100:F1}%";
 
         if (seasonLabel != null && economy != null)
-            seasonLabel.text = $"Сезон: {economy.GetSeasonalDemandModifier():F2}x";
+        {
+            int month = GameTimeManager.Instance?.currentMonth ?? 1;
+            bool isWinter = (month == 12 || month == 1);
+            string winterHint = isWinter ? " ❄ Внедорожники +15%, спорткары −10%" : "";
+            seasonLabel.text = $"Сезон: {economy.GetSeasonalDemandModifier():F2}x{winterHint}";
+        }
 
         RefreshTechButtons();
         UpdateReputationLabel();
@@ -2753,7 +2796,15 @@ public class UIManager : MonoBehaviour
             upgradeButton.style.marginBottom = 5;
             upgradeButton.style.color = isDarkTheme ? Color.white : Color.black;
             upgradeButton.SetEnabled(canUpgrade);
-            upgradeButton.clicked += () => tech.UpgradeCar(car);
+            upgradeButton.clicked += () =>
+            {
+                int oldLevel = car.currentLevel;
+                tech.UpgradeCar(car);
+                if (car.currentLevel > oldLevel)
+                {
+                    FireworkEffect.PlayAtScreenCenter();
+                }
+            };
             actions.Add(upgradeButton);
             cardData.upgradeButton = upgradeButton;
 
