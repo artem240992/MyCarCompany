@@ -1,0 +1,29 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="/Assets/UI/USS/MainMenu2.uss" />
+    <ui:VisualElement name="MainMenuRoot" class="mm-root">
+
+        <!-- Живой фон: градиент + движущиеся линии скорости -->
+        <ui:VisualElement name="BgGradient" class="mm-bg" />
+        <ui:VisualElement name="SpeedLines" class="mm-speedlines" />
+        <ui:VisualElement name="SpeedLines2" class="mm-speedlines mm-speedlines--alt" />
+        <ui:VisualElement name="Vignette" class="mm-vignette" />
+
+        <!-- Контент -->
+        <ui:VisualElement name="Content" class="mm-content">
+            <ui:VisualElement name="LogoBlock" class="mm-logo">
+                <ui:Label name="GameTitle" text="MY CAR COMPANY" class="mm-title" />
+                <ui:VisualElement name="TitleRule" class="mm-title-rule" />
+                <ui:Label name="Subtitle" text="Симулятор автомобильной империи" class="mm-subtitle" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="ButtonsBlock" class="mm-buttons">
+                <ui:Button name="NewGameButton" text="НОВАЯ ИГРА" class="mm-btn mm-btn--primary" />
+                <ui:Button name="ContinueButton" text="ПРОДОЛЖИТЬ" class="mm-btn" />
+                <ui:Button name="SettingsButton" text="НАСТРОЙКИ" class="mm-btn" />
+                <ui:Button name="QuitButton" text="ВЫХОД" class="mm-btn mm-btn--danger" />
+            </ui:VisualElement>
+
+            <ui:Label name="VersionLabel" text="v1.46.1" class="mm-version" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

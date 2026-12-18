@@ -90,6 +90,17 @@ public class SaveLoadManager : MonoBehaviour
     {
         if (DemoManager.IsDemoBuild)
         {
+                    // Заслон «новой игры»: первый же вызов загрузки после меню
+        // перехватывает флаг и вместо загрузки делает сброс.
+        if (PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1)
+        {
+            PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
+            PlayerPrefs.Save();
+            Debug.Log("[SaveLoad] Флаг новой игры: заменяю загрузку сбросом состояния");
+            NewGame();
+            return;
+        }
+
             UIManager.Instance?.ShowNotification("Загрузка недоступна в демо-версии.");
             return;
         }

@@ -1,0 +1,103 @@
+/* ===== Корень ===== */
+.mm-root {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    overflow: hidden;
+}
+
+/* ===== Живой градиент фона ===== */
+.mm-bg {
+    position: absolute; left: -20%; top: -20%; right: -20%; bottom: -20%;
+    background-color: rgb(10, 14, 26);
+}
+
+.mm-vignette {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background-color: rgba(0, 0, 5, 0.55);
+}
+
+/* ===== Линии скорости (заготовка) ===== */
+.mm-speedlines {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    opacity: 0.10;
+}
+
+/* ===== Контент ===== */
+.mm-content {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+.mm-logo {
+    align-items: center;
+    margin-bottom: 48px;
+}
+
+.mm-title {
+    font-size: 64px;
+    -unity-font-style: bold;
+    letter-spacing: 12px;
+    color: rgb(235, 240, 255);
+}
+
+.mm-title-rule {
+    width: 320px; height: 3px;
+    margin-top: 10px; margin-bottom: 10px;
+    background-color: rgba(90, 150, 255, 0.8);
+    border-radius: 2px;
+}
+
+.mm-subtitle {
+    font-size: 17px;
+    letter-spacing: 4px;
+    color: rgba(170, 185, 215, 0.9);
+}
+
+.mm-buttons {
+    align-items: stretch;
+    width: 340px;
+}
+
+/* ===== Кнопки ===== */
+.mm-btn {
+    height: 54px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: rgba(110, 150, 230, 0.4);
+    background-color: rgba(30, 40, 66, 0.75);
+    color: rgb(215, 225, 245);
+    font-size: 19px;
+    -unity-font-style: bold;
+    letter-spacing: 3px;
+    transition-property: background-color, border-color, translate, scale;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+}
+
+.mm-btn:hover {
+    background-color: rgba(60, 90, 160, 0.9);
+    border-color: rgba(130, 180, 255, 0.9);
+    translate: 6px 0;
+    scale: 1.03 1;
+}
+
+.mm-btn:active {
+    scale: 0.97 1;
+}
+
+.mm-btn--primary {
+    background-color: rgba(50, 90, 190, 0.85);
+    border-color: rgba(130, 180, 255, 0.8);
+}
+
+.mm-btn--danger:hover {
+    background-color: rgba(160, 50, 60, 0.85);
+    border-color: rgba(255, 130, 140, 0.8);
+}
+
+.mm-version {
+    position: absolute; bottom: 16px; right: 20px;
+    font-size: 13px;
+    color: rgba(150, 165, 195, 0.5);
+}

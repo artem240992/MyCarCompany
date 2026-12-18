@@ -1,0 +1,16 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <ui:VisualElement name="WhatsNewRoot" style="position: absolute; left: 0; top: 0; right: 0; bottom: 0;">
+        <ui:VisualElement name="Dim" />
+        <ui:VisualElement name="Panel">
+            <ui:VisualElement name="Header">
+                <ui:Label name="Title" text="Что нового" />
+                <ui:Button name="CloseButton" text="×" />
+            </ui:VisualElement>
+            <ui:VisualElement name="Rule" class="wn-rule" />
+            <ui:ScrollView name="NotesScroll">
+                <ui:Label name="NotesText" text="Загрузка..." />
+            </ui:ScrollView>
+            <ui:Button name="OkButton" text="Понятно" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -154,8 +154,21 @@ public class CarCompanyManager : MonoBehaviour
         if (TutorialManager.Instance == null)
             Debug.LogError("TutorialManager не создан!");
 
-        if (SaveLoadManager.HasSaveFile())
+                // ---------- Решение: новая игра или продолжение ----------
+        bool newGameRequested = PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1;
+        bool loadRequested = PlayerPrefs.GetInt(MainMenuController.LoadSaveFlag, 0) == 1;
+
+        if (newGameRequested)
         {
+            PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
+            PlayerPrefs.Save();
+            Debug.Log("[Main] Запрошена новая игра — полный сброс состояния");
+            SaveLoadManager.NewGame(); // полный сброс: экономика, контракты, конкуренты, время, туториал, платформы
+        }
+        else if (SaveLoadManager.HasSaveFile())
+        {
+            // Сейв есть: грузим его, если пришли из «Продолжить»,
+            // либо по старому поведению — при запуске сразу из игровой сцены.
             SaveLoadManager.LoadGame();
             UIManager.CloseWelcomeScreen();
         }
@@ -165,6 +178,7 @@ public class CarCompanyManager : MonoBehaviour
                 PlayerPrefs.DeleteKey("TutorialCompleted");
             UIManager.ShowWelcomeScreen();
         }
+
 
         StartCoroutine(EconomyManager.PassiveIncomeLoop());
         CompetitorManager.StartCompetitorAI();

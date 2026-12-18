@@ -1,0 +1,84 @@
+.wn-root {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wn-dim {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    background-color: rgba(5, 8, 15, 0.72);
+}
+
+.wn-panel {
+    position: relative; /* Явно указываем относительное позиционирование */
+    width: 640px;
+    max-height: 70%; /* Добавляем ограничение по высоте */
+    background-color: rgb(22, 27, 42);
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: rgba(120, 160, 255, 0.35);
+    padding: 24px 28px;
+    flex-direction: column;
+    overflow: auto; /* Добавляем прокрутку, если содержимое не помещается */
+}
+
+/* Остальные стили остаются без изменений */
+.wn-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.wn-title {
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: rgb(235, 240, 255);
+    letter-spacing: 2px;
+}
+
+.wn-close {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background-color: rgba(60, 70, 100, 0.5);
+    color: rgb(220, 226, 245);
+    font-size: 16px;
+    border-width: 0;
+}
+
+.wn-close:hover { background-color: rgba(150, 60, 60, 0.6); }
+
+.wn-rule {
+    height: 2px;
+    background-color: rgba(90, 140, 255, 0.5);
+    border-radius: 2px;
+    margin-bottom: 14px;
+}
+
+.wn-scroll {
+    flex-grow: 1;
+    margin-bottom: 16px;
+}
+
+.wn-text {
+    color: rgba(205, 214, 235, 0.92);
+    font-size: 16px;
+    white-space: normal;
+    line-height: 24px;
+}
+
+.wn-ok {
+    height: 46px;
+    border-radius: 10px;
+    background-color: rgba(70, 100, 170, 0.65);
+    border-color: rgba(140, 180, 255, 0.5);
+    border-width: 1px;
+    color: rgb(235, 240, 255);
+    font-size: 18px;
+    -unity-font-style: bold;
+}
+
+.wn-ok:hover { background-color: rgba(90, 125, 200, 0.8); }
