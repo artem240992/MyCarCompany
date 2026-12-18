@@ -77,6 +77,22 @@ public class CarBlueprint : ScriptableObject
         return currentLevel > 0 ? $"{carName} v{currentLevel + 1}" : carName;
     }
 
+    // ==== НОВОЕ: единая точка расчёта скидки платформы (уровень + масштаб) ====
+    /// <summary>
+    /// Общая скидка платформы для этой машины: скидка уровня + экономия масштаба.
+    /// Используется UI и производством, чтобы цифры нигде не расходились.
+    /// </summary>
+    public float GetPlatformDiscount()
+    {
+        if (platform == null || !platform.isDeveloped) return 0f;
+
+        if (PlatformManager.Instance != null)
+            return PlatformManager.Instance.GetTotalProductionDiscount(this);
+
+        // Резервный расчёт, если PlatformManager ещё не создан
+        return Mathf.Clamp01(platform.CurrentDiscount + platform.ScaleDiscount);
+    }
+
     public CarBlueprint Clone()
     {
         CarBlueprint newCar = ScriptableObject.CreateInstance<CarBlueprint>();
@@ -246,7 +262,7 @@ public class CarBlueprint : ScriptableObject
             ? levels[currentLevel - 1].productionCost
             : productionCost;
 
-        float discount = PlatformManager.Instance?.GetTotalProductionDiscount(this) ?? 0f;
+        float discount = GetPlatformDiscount();
         return Mathf.RoundToInt(baseCost * (1f + currentLevel * 0.1f) * (1f - discount));
     }
 
@@ -268,6 +284,11 @@ public class CarBlueprint : ScriptableObject
         float price = GetModifiedPrice(priceModifier);
         float priceFactor = (basePrice + 50f) / (price + 50f);
         float rating = quality * priceFactor * 0.8f;
+
+        // ==== ПЛАТФОРМА: бонус надёжности ====
+        if (platform != null && platform.isDeveloped && platform.bonusType == PlatformBonusType.Reliability)
+            rating *= 1f + Mathf.Clamp(platform.bonusValue, 0f, 0.5f);
+
         return Mathf.Clamp(rating, 1f, 10f);
     }
 

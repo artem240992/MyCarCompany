@@ -22,7 +22,7 @@ public static class ThemeManager
     /// <summary>Применяет тему ко всем открытым UIDocument в сцене.</summary>
     public static void ApplyTheme()
     {
-        var documents = Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None);
+        var documents = Object.FindObjectsByType<UIDocument>();
         if (documents == null || documents.Length == 0) return;
 
         foreach (var doc in documents)

@@ -5,7 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-public class UIManager : MonoBehaviour
+public partial class UIManager : MonoBehaviour
 {
     public static UIManager Instance { get; private set; }
 
@@ -902,6 +902,9 @@ public class UIManager : MonoBehaviour
         competitorsOverlay = root.Q<VisualElement>("CompetitorsOverlay");
         welcomeOverlay = root.Q<VisualElement>("WelcomeOverlay");
         countInputField = root.Q<IntegerField>("CountInputField");
+        SubscribeButton("OpenModelBuilderButton", ShowModelBuilder);
+        SubscribeButton("OpenProductionLineButton", ShowProductionLine);
+
         
         // Подключаем поиск и фильтры
         searchCarField = root.Q<TextField>("SearchCarField");
@@ -1200,6 +1203,7 @@ public class UIManager : MonoBehaviour
             NewsManager.Instance.OnNewsChanged += UpdateNewsUI;
         if (ContractManager.Instance != null)
             ContractManager.Instance.OnContractsChanged += RefreshContractsUI;
+
     }
 
 

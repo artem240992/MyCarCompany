@@ -368,6 +368,13 @@ public class EconomyManager : MonoBehaviour
         total += (recipe.wheelsPrice >= 0 ? recipe.wheelsPrice : partsMarket.GetPartPrice(PartType.Wheels)) * recipe.wheelsRequired;
         total += (recipe.electronicsPrice >= 0 ? recipe.electronicsPrice : partsMarket.GetPartPrice(PartType.Electronics)) * recipe.electronicsRequired;
 
+        // ==== ПЛАТФОРМА: уникальный бонус PartsCostDiscount ====
+        if (car.platform != null && car.platform.isDeveloped &&
+            car.platform.bonusType == PlatformBonusType.PartsCostDiscount)
+        {
+            total *= 1f - Mathf.Clamp(car.platform.bonusValue, 0f, 0.5f);
+        }
+
         return total;
     }
 

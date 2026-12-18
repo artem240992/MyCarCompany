@@ -484,7 +484,13 @@ public class TechManager : MonoBehaviour
         foreach (var c in availableCars)
             Debug.Log($" - {c.carName} (level {c.currentLevel})");
 
-        ui.CreateCarCards(availableCars);
+                // UI обновляем только если менеджеры уже подняты:
+        // в EditMode-тестах CarCompanyManager.Instance отсутствует.
+        if (CarCompanyManager.Instance != null)
+        {
+            var uiSafe = CarCompanyManager.Instance.UIManager;
+            if (uiSafe != null) uiSafe.CreateCarCards(availableCars);
+        }
     }
 
     public void ResearchTechnology(Technology tech)
@@ -545,11 +551,9 @@ public class TechManager : MonoBehaviour
             var platform = PlatformManager.Instance?.GetPlatformByName(platformName);
             if (platform != null)
             {
-                if (platform.currentLevel < 1)
-                {
-                    platform.currentLevel = 1;
-                    ui.ShowNotification($"Платформа «{platformName}» разблокирована!");
-                }
+                // Разблокировка БЕЗ изменения уровня: разработка (уровень 1)
+                // оплачивается отдельно в окне «Платформы».
+                ui.ShowNotification($"Платформа «{platformName}» разблокирована! Теперь её можно разработать в окне «Платформы».");
             }
             else
             {
@@ -818,9 +822,55 @@ public class TechManager : MonoBehaviour
         return false;
     }
 
+    // ==================== ГЕЙТ ПЛАТФОРМ ====================
+
     public Technology GetTechnologyByName(string name)
     {
+        if (technologies == null || string.IsNullOrEmpty(name)) return null;
         return technologies.FirstOrDefault(t => t != null && t.techName == name);
+    }
+
+    public bool IsPlatformTechResearched(Platform platform)
+    {
+        if (platform == null) return false;
+        return IsTechResearched($"Разработка {platform.platformName}");
+    }
+
+    // Единая точка разработки и улучшения платформы.
+    // Строгий гейт: без изученной технологии «Разработка {имя платформы}»
+    // разработка и улучшение недоступны.
+    public bool TryUpgradePlatform(Platform platform)
+    {
+        if (platform == null) return false;
+
+        if (!IsPlatformTechResearched(platform))
+        {
+            ui.ShowNotification($"Платформа «{platform.platformName}» не изучена. Сначала исследуйте технологию «Разработка {platform.platformName}».");
+            return false;
+        }
+
+        int cost = platform.NextLevelCost;
+        if (cost < 0)
+        {
+            ui.ShowNotification($"Платформа «{platform.platformName}» уже максимального уровня.");
+            return false;
+        }
+
+        if (!economy.SpendMoney(cost))
+        {
+            ui.ShowNotification($"Не хватает денег: нужно ${cost:N0}");
+            return false;
+        }
+
+        platform.currentLevel++;
+        string action = platform.currentLevel == 1
+            ? "разработана"
+            : $"улучшена до уровня {platform.currentLevel}";
+        ui.ShowNotification($"Платформа «{platform.platformName}» {action}! Скидка производства: {platform.CurrentDiscount:P0}");
+
+        demand.UpdateDemand();
+        if (UIManager.Instance != null) UIManager.Instance.RefreshPlatformsUI();
+        return true;
     }
 
     public void RefreshTechButtons()
@@ -1114,5 +1164,39 @@ public class TechManager : MonoBehaviour
             if (tech != null && tech.techName == techName && tech.isResearched)
                 return true;
         return false;
+    }
+
+    // ==================== СНЯТИЕ МОДЕЛИ С ПЛАТФОРМЫ ====================
+
+    // Полное удаление модели: убирает из createdCars, сбрасывает привязку
+    // к платформе и пересобирает список доступных машин.
+    // Стартовые машины (не созданные на платформе) снять нельзя — их нет в createdCars.
+    // Сохранения корректны автоматически: сейв пишет только createdCars,
+    // поэтому снятая модель после перезагрузки не вернётся.
+    public void UnregisterCustomCar(CarBlueprint car)
+    {
+        if (car == null) return;
+
+        bool removed = false;
+
+        if (createdCars != null && createdCars.Contains(car))
+        {
+            createdCars.Remove(car);
+            removed = true;
+        }
+
+        if (!removed)
+        {
+            // Машины не было в createdCars: это либо стартовая машина,
+            // либо она уже удалена. Стартовые с платформы снимать нельзя.
+            Debug.LogWarning($"[TechManager] «{car.carName}» отсутствует в createdCars — снятие отменено");
+            return;
+        }
+
+        // Снимаем привязку к платформе, чтобы машина нигде не числилась «на линии»
+        car.platform = null;
+
+        BuildAvailableCars();
+        Debug.Log($"[TechManager] Модель «{car.carName}» снята с платформы и удалена из списка доступных");
     }
 }

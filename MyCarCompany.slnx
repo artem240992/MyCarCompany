@@ -1,4 +1,6 @@
 ﻿<Solution>
-  <Project Path="Assembly-CSharp.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="GameCode.csproj" />
+  <Project Path="PlatformModelTests.csproj" />
+  <Project Path="TutorialInfoEditor.csproj" />
+  <Project Path="GameSmokeTests.csproj" />
 </Solution>

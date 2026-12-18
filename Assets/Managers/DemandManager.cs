@@ -26,6 +26,11 @@ public class DemandManager : MonoBehaviour
 
     private float interactiveNewsMultiplier = 1f;
 
+    // ---- Последний рассчитанный спрос по каждой машине ----
+    // Источник истины для истории: заполняется в UpdateDemand,
+    // не зависит от того, какое поле читает CarBlueprint.CurrentDemandMultiplier
+    private Dictionary<CarBlueprint, float> lastComputedDemand = new Dictionary<CarBlueprint, float>();
+
     public void Initialize() { }
 
     public void ApplyDemandPenalty(string carName, float penalty, float duration)
@@ -72,81 +77,89 @@ public class DemandManager : MonoBehaviour
     // ======================== ОСНОВНОЙ МЕТОД ОБНОВЛЕНИЯ СПРОСА ========================
 
     public void UpdateDemand()
-{
-    if (economy == null || tech == null) return;
-
-    UpdateNewsMultipliers();
-
-    List<CarBlueprint> allCars = GetAllPossibleCars();
-    if (allCars == null || allCars.Count == 0) return;
-
-    float reputationModifier = Mathf.Clamp(1f + (economy.Reputation - 50) / 100f, 0.5f, 1.5f);
-    float avgPrice = CalculateAverageMarketPrice(allCars);
-    float difficultyModifier = CarCompanyManager.Instance.DifficultyManager.CurrentDemandModifier;
-
-    // 🎄 Общая сезонность (sin-волна по месяцам)
-    float seasonalModifier = economy.GetSeasonalDemandModifier();
-
-    foreach (CarBlueprint car in allCars)
     {
-        if (car == null) continue;
+        if (economy == null || tech == null) return;
 
-        // CurrentDemandMultiplier = baseDemand * newsMultiplier (без сезонности — см. CarBlueprint)
-        float baseDemand = car.CurrentDemandMultiplier;
-        float priceFactor = CalculatePriceFactor(car, avgPrice);
+        UpdateNewsMultipliers();
 
-        float marketingBonus = 1f;
-        float brandModifier = 1f;
-        if (MarketingManager.Instance != null)
+        List<CarBlueprint> allCars = GetAllPossibleCars();
+        if (allCars == null || allCars.Count == 0) return;
+
+        float reputationModifier = Mathf.Clamp(1f + (economy.Reputation - 50) / 100f, 0.5f, 1.5f);
+        float avgPrice = CalculateAverageMarketPrice(allCars);
+        float difficultyModifier = CarCompanyManager.Instance.DifficultyManager.CurrentDemandModifier;
+
+        // 🎄 Общая сезонность (sin-волна по месяцам)
+        float seasonalModifier = economy.GetSeasonalDemandModifier();
+
+        foreach (CarBlueprint car in allCars)
         {
-            marketingBonus = MarketingManager.Instance.GetDemandModifierForCar(car.carName);
-            brandModifier = MarketingManager.Instance.GetBrandModifier();
+            if (car == null) continue;
+
+            // CurrentDemandMultiplier = baseDemand * newsMultiplier (без сезонности — см. CarBlueprint)
+            float baseDemand = car.CurrentDemandMultiplier;
+            float priceFactor = CalculatePriceFactor(car, avgPrice);
+
+            float marketingBonus = 1f;
+            float brandModifier = 1f;
+            if (MarketingManager.Instance != null)
+            {
+                marketingBonus = MarketingManager.Instance.GetDemandModifierForCar(car.carName);
+                brandModifier = MarketingManager.Instance.GetBrandModifier();
+            }
+
+            float competitorPressure = CalculateCompetitorPressure(car);
+
+            float penalty = 1f;
+            if (demandPenalties.TryGetValue(car.carName, out float p))
+                penalty = p;
+
+            float tuningModifier = car.GetTuningDemandModifier();
+            float boost = temporaryBoost;
+            float levelBonus = 1f + car.currentLevel * demandBonusPerLevel;
+
+            // 🎄 Зимний модификатор по типу машины (внедорож/спорт/груз) + бонус платформы
+            float winterMultiplier = GetWinterSeasonalMultiplier(car);
+
+            float finalDemand = baseDemand
+                * interactiveNewsMultiplier
+                * GetElectricDemandModifier(car)
+                * priceFactor
+                * marketingBonus
+                * brandModifier
+                * (1f - competitorPressure)
+                * penalty
+                * tuningModifier
+                * reputationModifier
+                * boost
+                * levelBonus
+                * difficultyModifier
+                * seasonalModifier
+                * winterMultiplier;
+
+            finalDemand = Mathf.Clamp(finalDemand, 0.3f, 2.5f);
+
+            if (car.currentLevel > 0 && car.levels != null && car.currentLevel - 1 < car.levels.Length)
+            {
+                car.levels[car.currentLevel - 1].demandMultiplier = finalDemand;
+            }
+            else
+            {
+                car.demandMultiplier = finalDemand;
+            }
+
+            lastComputedDemand[car] = finalDemand;
         }
 
-        float competitorPressure = CalculateCompetitorPressure(car);
+        // Чистим словарь от машин, которых больше нет в списке доступных
+        var validCars = new HashSet<CarBlueprint>(allCars);
+        var staleKeys = lastComputedDemand.Keys.Where(k => k == null || !validCars.Contains(k)).ToList();
+        foreach (var key in staleKeys)
+            lastComputedDemand.Remove(key);
 
-        float penalty = 1f;
-        if (demandPenalties.TryGetValue(car.carName, out float p))
-            penalty = p;
-
-        float tuningModifier = car.GetTuningDemandModifier();
-        float boost = temporaryBoost;
-        float levelBonus = 1f + car.currentLevel * demandBonusPerLevel;
-
-        // 🎄 Зимний модификатор по типу машины (внедорож/спорт/груз)
-        float winterMultiplier = GetWinterSeasonalMultiplier(car);
-
-        float finalDemand = baseDemand
-            * interactiveNewsMultiplier
-            * GetElectricDemandModifier(car)
-            * priceFactor
-            * marketingBonus
-            * brandModifier
-            * (1f - competitorPressure)
-            * penalty
-            * tuningModifier
-            * reputationModifier
-            * boost
-            * levelBonus
-            * difficultyModifier
-            * seasonalModifier
-            * winterMultiplier;
-
-        finalDemand = Mathf.Clamp(finalDemand, 0.3f, 2.5f);
-
-        if (car.currentLevel > 0 && car.levels != null && car.currentLevel - 1 < car.levels.Length)
-        {
-            car.levels[car.currentLevel - 1].demandMultiplier = finalDemand;
-        }
-        else
-        {
-            car.demandMultiplier = finalDemand;
-        }
+        ui?.UpdateCarCards();
+        ui?.UpdateMoneyLabels();
     }
-
-    ui?.UpdateCarCards();
-    ui?.UpdateMoneyLabels();
-}
 
     private void UpdateNewsMultipliers()
     {
@@ -187,10 +200,12 @@ public class DemandManager : MonoBehaviour
     /// <summary>
     /// Возвращает множитель спроса от зимнего сезона для конкретного типа машины.
     /// Работает только в декабре–январе (месяцы 12, 1).
+    /// Бонус платформы (WinterHandling и прогрессия) учитывается только
+    /// для разработанных платформ — все обращения под защитой от null.
     /// </summary>
     public float GetWinterSeasonalMultiplier(CarBlueprint car)
     {
-        if (car == null || car.carType == null) return 1f;
+        if (car == null) return 1f;
 
         int month = GameTimeManager.Instance != null
             ? GameTimeManager.Instance.currentMonth
@@ -199,18 +214,31 @@ public class DemandManager : MonoBehaviour
         bool isWinter = (month == 12 || month == 1);
         if (!isWinter) return 1f;
 
-        string type = car.carType.typeName?.ToLower() ?? "";
+        float multiplier = 1f;
+
+        string type = car.carType != null ? (car.carType.typeName?.ToLower() ?? "") : "";
 
         if (type.Contains("внедорож") || type.Contains("suv") || type.Contains("кроссов"))
-            return 1.15f;
+            multiplier = 1.15f;
+        else if (type.Contains("спорт") || type.Contains("sport") || type.Contains("купе"))
+            multiplier = 0.90f;
+        else if (type.Contains("груз") || type.Contains("truck"))
+            multiplier = 1.10f;
 
-        if (type.Contains("спорт") || type.Contains("sport") || type.Contains("купе"))
-            return 0.90f;
+        // ==== ПЛАТФОРМА: WinterHandling и прогрессия только под проверкой на null ====
+        Platform platform = car.platform;
+        if (platform != null && platform.isDeveloped)
+        {
+            if (platform.bonusType == PlatformBonusType.WinterHandling)
+                multiplier *= 1f + Mathf.Clamp(platform.bonusValue, 0f, 0.5f);
 
-        if (type.Contains("груз") || type.Contains("truck"))
-            return 1.10f;
+            if (platform.CurrentWinterBonus > 0f)
+                multiplier *= 1f + platform.CurrentWinterBonus;
 
-        return 1f;
+            multiplier = Mathf.Clamp(multiplier, 0.8f, 1.6f);
+        }
+
+        return multiplier;
     }
 
     public float ApplyWinterDemandModifier(CarBlueprint car, float baseDemand)
@@ -301,7 +329,11 @@ public class DemandManager : MonoBehaviour
         {
             if (car == null) continue;
 
-            float currentDemand = car.CurrentDemandMultiplier;
+            // Берём спрос из последнего расчёта UpdateDemand, а не из свойства
+            // CarBlueprint.CurrentDemandMultiplier: оно может читать «прилипшее»
+            // поле ассета и выдавать мусор вроде 15.39
+            if (!lastComputedDemand.TryGetValue(car, out float currentDemand))
+                continue; // спрос ещё не рассчитан — историю не пишем
 
             // 🛡 Защита от «мусорных» значений (цена вместо спроса и т.п.)
             if (currentDemand < 0.1f || currentDemand > 10f)

@@ -116,6 +116,9 @@
                         <ui:Button text="Улучшения" name="OpenUpgradeButton" class="menu-button-compact" tooltip="Открыть окно улучшений завода"/>
                         <ui:Button text="Персонал" name="OpenStaffButton" class="menu-button-compact" tooltip="Найм и управление сотрудниками"/>
                         <ui:Button text="Платформы" name="OpenPlatformsButton" class="menu-button-compact" tooltip="Разрабатывайте платформы для удешевления производства"/>
+                        <ui:Button text="Конструктор моделей" name="OpenModelBuilderButton" class="menu-button-compact" tooltip="Создавайте новые модели на платформах"/>
+                        <ui:Button text="Модельный ряд" name="OpenProductionLineButton" class="menu-button-compact" tooltip="Просмотр платформ, моделей и скидок"/>
+
                         <ui:Button text="Контракты" name="OpenContractsButton" class="menu-button-compact" tooltip="Государственные и корпоративные контракты"/>  <!-- ← новая строка -->
                         <ui:Button text="Произвести авто" name="ProduceButton" class="menu-button-compact" tooltip="Произвести одну базовую машину"/>
 

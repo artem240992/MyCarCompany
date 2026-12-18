@@ -114,7 +114,6 @@ public class CarCompanyManager : MonoBehaviour
         if (DemoManager.Instance == null)
             gameObject.AddComponent<DemoManager>();
         #endif
-
     }
 
     private void Start()
@@ -173,15 +172,42 @@ public class CarCompanyManager : MonoBehaviour
 
         ContractManager.Instance.OnContractCompleted += (contract) =>
         {
-            EconomyManager.RewardContract(contract);            // ✅
+            EconomyManager.RewardContract(contract);
             UIManager.Instance?.ShowNotification($"✅ Контракт выполнен: {contract.title}! Награда: ${contract.rewardMoney:F0}");
         };
 
         ContractManager.Instance.OnContractFailed += (contract) =>
         {
-            EconomyManager.PenalizeContract(contract);          // ✅
+            EconomyManager.PenalizeContract(contract);
             UIManager.Instance?.ShowNotification($"❌ Контракт провален: {contract.title}. Штраф: ${contract.penaltyMoney:F0}");
         };
+    }
+
+    // ============================================================
+    // ==== ПЛАТФОРМЫ: регистрация новой модели (единая точка входа) ====
+    // Вызывается из конструктора моделей (UIManager_ModelBuilder).
+    // ============================================================
+    public void RegisterNewModel(CarBlueprint newModel)
+    {
+        if (newModel == null) return;
+
+        // Регистрируем на платформе (экономия масштаба считает по этому списку)
+        if (newModel.platform != null && !newModel.platform.registeredModels.Contains(newModel))
+        {
+            newModel.platform.registeredModels.Add(newModel);
+            newModel.platform.usedModelsCount = newModel.platform.registeredModels.Count;
+        }
+
+        // Добавляем в список доступных машин игрока
+        TechManager.RegisterCustomCar(newModel);
+
+        // Пересчитываем спрос, чтобы модель сразу имела актуальный множитель
+        DemandManager?.UpdateDemand();
+        UIManager?.UpdateCarCards();
+
+        Debug.Log($"[Platform] Зарегистрирована новая модель: {newModel.carName} " +
+                  $"на платформе {(newModel.platform != null ? newModel.platform.platformName : "—")} " +
+                  $"(моделей на платформе: {newModel.platform?.RegisteredModelsCount ?? 0})");
     }
 
     private void Update()

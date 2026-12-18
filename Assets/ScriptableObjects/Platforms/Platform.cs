@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 [CreateAssetMenu(fileName = "NewPlatform", menuName = "Car Company/Platform")]
 public class Platform : ScriptableObject
@@ -18,8 +19,16 @@ public class Platform : ScriptableObject
     public float[] tuningSpeedBonus   = { 0.00f, 0.05f, 0.10f, 0.15f, 0.20f };
     public float[] winterDemandBonus  = { 0.00f, 0.05f, 0.10f, 0.15f, 0.20f };
 
+    [Header("Уникальный бонус платформы")]
+    public PlatformBonusType bonusType = PlatformBonusType.None;
+    [Tooltip("Сила бонуса в долях: 0.1 = −10% к деталям / +10% к зимнему спросу и т.п.")]
+    public float bonusValue = 0.05f;
+
     [Header("Совместимые типы машин")]
     public CarType[] compatibleTypes;
+
+    [Header("Модельный ряд (экономия масштаба)")]
+    public List<CarBlueprint> registeredModels = new List<CarBlueprint>();
 
     [Header("Статус")]
     public int usedModelsCount;
@@ -33,6 +42,63 @@ public class Platform : ScriptableObject
         ? winterDemandBonus[currentLevel - 1] : 0f;
     public int NextLevelCost => currentLevel < maxLevel && currentLevel < developmentCosts.Length
         ? developmentCosts[currentLevel] : -1;
+
+    // ==== НОВОЕ: модельный ряд и экономия масштаба ====
+    public int RegisteredModelsCount => registeredModels != null ? registeredModels.Count : 0;
+
+    /// <summary>Скидка за количество моделей на платформе: 2→5%, 3→10%, 4→15%, 5+→20%.</summary>
+    public float ScaleDiscount
+    {
+        get
+        {
+            int n = RegisteredModelsCount;
+            switch (n)
+            {
+                case 0:
+                case 1: return 0f;
+                case 2: return 0.05f;
+                case 3: return 0.10f;
+                case 4: return 0.15f;
+                default: return 0.20f;
+            }
+        }
+    }
+
+    /// <summary>Пустой compatibleTypes = разрешены все типы кузова.</summary>
+    public bool IsTypeCompatible(CarBlueprint car)
+    {
+        if (car == null) return false;
+        if (compatibleTypes == null || compatibleTypes.Length == 0) return true;
+        if (car.carType == null) return true;
+        return System.Array.IndexOf(compatibleTypes, car.carType) >= 0;
+    }
+
+    public bool CanAddModel(CarBlueprint car)
+        => car != null && registeredModels != null && !registeredModels.Contains(car) && IsTypeCompatible(car);
+
+    public void RegisterModel(CarBlueprint car)
+    {
+        if (!CanAddModel(car)) return;
+        registeredModels.Add(car);
+        usedModelsCount = registeredModels.Count;
+    }
+
+    public void UnregisterModel(CarBlueprint car)
+    {
+        if (car == null || registeredModels == null) return;
+        registeredModels.Remove(car);
+        usedModelsCount = registeredModels.Count;
+    }
 }
 
 public enum PlatformType { City, Offroad, Sport, Truck }
+
+public enum PlatformBonusType
+{
+    None,
+    PartsCostDiscount,   // скидка на детали
+    WinterHandling,      // зимняя управляемость (+ зимний спрос)
+    Reliability,         // надёжность (+ к рейтингу)
+    EVRange,             // запас хода EV (применяется при создании модели)
+    ResaleValue          // остаточная стоимость при продаже
+}

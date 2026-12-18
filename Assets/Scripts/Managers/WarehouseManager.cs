@@ -127,6 +127,14 @@ public class WarehouseManager : MonoBehaviour
     {
         if (car == null || count <= 0) return false;
 
+        // ==== ПЛАТФОРМА: проверка совместимости типа кузова ====
+        if (car.platform != null && car.platform.isDeveloped && !car.platform.IsTypeCompatible(car))
+        {
+            UIManager.Instance?.ShowNotification(
+                $"Модель «{car.carName}» несовместима с платформой «{car.platform.platformName}»!");
+            return false;
+        }
+
         int total = GetTotalCarCount();
         if (total + count > maxCarCapacity)
         {
@@ -284,7 +292,7 @@ public class WarehouseManager : MonoBehaviour
         int toSell = Mathf.Min(found.count, count);
         if (toSell == 0) return 0;
 
-        int unitPrice = GetUnitPriceForEntry(found);           // ← цена с учётом комплектации
+        int unitPrice = GetUnitPriceForEntry(found);           // цена с учётом комплектации
         double total = (double)toSell * unitPrice;
         CarCompanyManager.Instance.EconomyManager.AddMoney(total);
 
@@ -297,7 +305,6 @@ public class WarehouseManager : MonoBehaviour
         if (CustomerManager.Instance != null)
             CustomerManager.Instance.RegisterSale(found.blueprint, found.trimName, toSell);
         return toSell;
-        
     }
 
     // ==================== ПРОИЗВОДСТВО ДЕТАЛЕЙ ====================
@@ -330,7 +337,7 @@ public class WarehouseManager : MonoBehaviour
             PartType.Body => "Производство Body",
             PartType.Wheels => "Производство Wheels",
             PartType.Electronics => "Производство Electronics",
-            PartType.Battery => "Производство Battery", // ✅ правильно
+            PartType.Battery => "Производство Battery",
             _ => ""
         };
         return CarCompanyManager.Instance.TechManager.IsTechResearched(techName);
@@ -357,7 +364,7 @@ public class WarehouseManager : MonoBehaviour
             PartType.Body => 25f,
             PartType.Wheels => 20f,
             PartType.Electronics => 35f,
-            PartType.Battery => 80f,   // <-- добавлено
+            PartType.Battery => 80f,
             _ => 20f
         };
         return basePrice * CarCompanyManager.Instance.EconomyManager.TotalPriceModifier;
@@ -395,7 +402,6 @@ public class WarehouseManager : MonoBehaviour
                 hasTint          = car.hasTint
             });
         }
-        
     }
 
     public void LoadFromSave(SaveData data)
