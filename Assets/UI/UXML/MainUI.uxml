@@ -382,17 +382,19 @@
     </ui:VisualElement>
 
     <!-- Platforms -->
+   <!-- Platforms -->
     <ui:VisualElement name="PlatformsOverlay" class="overlay" style="display: none;">
-        <ui:VisualElement style="width: 80%; max-width: 800px; height: 75%; max-height: 650px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
+        <ui:VisualElement style="width: 85%; max-width: 950px; height: 85%; max-height: 780px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
-                <ui:Label text="🛠️ Разработка платформ" style="font-size: 20px; color: #996515; -unity-font-style: bold;" tooltip="Разрабатывайте платформы для снижения себестоимости"/>
+                <ui:Label text="🛠️ Платформы и модельный ряд" style="font-size: 20px; color: #996515; -unity-font-style: bold;" tooltip="Разрабатывайте платформы и создавайте на них модели"/>
                 <ui:Button text="✕" name="ClosePlatformsButton" style="font-size: 20px; background-color: transparent; border-width: 0; color: black; -unity-font-style: bold;" tooltip="Закрыть окно"/>
             </ui:VisualElement>
-            <ui:Label text="Исследуйте технологии платформ, чтобы начать разработку. Одна платформа может использоваться несколькими моделями и снижает стоимость их производства." style="color: #444; font-size: 12px; white-space: normal; margin-bottom: 10px; flex-shrink: 0;"/>
-            <ui:ListView name="PlatformsList" style="flex-grow: 1; min-height: 200px; background-color: rgba(0,0,0,0.05); border-width: 1px; border-color: #aaa; border-radius: 4px; color: black;"/>
+            <ui:Label text="Разрабатывайте платформы и создавайте на них модели. Чем больше моделей на платформе — тем выше скидка на производство (до +20%)." style="color: #444; font-size: 12px; white-space: normal; margin-bottom: 10px; flex-shrink: 0;"/>
+            <ui:ScrollView style="flex-grow: 1; min-height: 200px;">
+                <ui:VisualElement name="PlatformsListContainer" style="flex-direction: column;"/>
+            </ui:ScrollView>
             <ui:VisualElement style="flex-direction: row; justify-content: flex-end; gap: 8px; margin-top: 10px; flex-shrink: 0;">
                 <ui:Button name="RefreshPlatformsButton" text="Обновить" style="background-color: #ccc; color: black; -unity-font-style: bold; padding: 6px 16px;" tooltip="Обновить список платформ"/>
-                <ui:Button name="DevelopPlatformButton" text="Разработать выбранную" style="background-color: #81c784; color: black; -unity-font-style: bold; padding: 6px 16px;" tooltip="Начать разработку выбранной платформы"/>
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>

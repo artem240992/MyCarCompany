@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -7,261 +6,228 @@ public class PlatformManager : MonoBehaviour
 {
     public static PlatformManager Instance { get; private set; }
 
-    [Header("Доступные платформы (ссылки на ассеты)")]
+    [Header("Все платформы (заполнить в инспекторе)")]
     public Platform[] allPlatforms;
-
-    private List<Platform> developedPlatforms = new List<Platform>();
-    private List<Platform> developingPlatforms = new List<Platform>(); // в процессе разработки
-
-    private Dictionary<Platform, float> developmentProgress = new Dictionary<Platform, float>(); // оставшиеся месяцы
 
     private void Awake()
     {
         if (Instance == null) Instance = this;
-        else Destroy(gameObject);
+        else { Destroy(gameObject); return; }
     }
 
-    private void Start()
+    // ============================================================
+    // МЕТОДЫ ДЛЯ СОВМЕСТИМОСТИ СО СТАРОЙ СИСТЕМОЙ
+    // (вызываются из ProductionManager, SaveLoadManager, UIManager)
+    // ============================================================
+
+    /// <summary>
+    /// Регистрирует модель на платформе.
+    /// Вызывается из ProductionManager при производстве.
+    /// </summary>
+    public void RegisterModelOnPlatform(Platform platform, CarBlueprint model)
     {
-        // Загружаем сохранённые платформы, если есть
-        LoadPlatformsFromSave();
-        // Подписываемся на смену месяца для обновления прогресса разработки
-        if (GameTimeManager.Instance != null)
-            GameTimeManager.Instance.OnMonthChanged += OnMonthChanged;
+        if (platform == null || model == null) return;
+        // Обновляем счётчик использованных моделей
+        platform.usedModelsCount = GetModelCount(platform);
     }
 
-    private void OnDestroy()
+    /// <summary>Перегрузка для вызова с одним аргументом (модель).</summary>
+    public void RegisterModelOnPlatform(CarBlueprint model)
     {
-        if (GameTimeManager.Instance != null)
-            GameTimeManager.Instance.OnMonthChanged -= OnMonthChanged;
+        if (model == null) return;
+        RegisterModelOnPlatform(model.platform, model);
+    }
+
+    /// <summary>Перегрузка для вызова с именем модели.</summary>
+    public void RegisterModelOnPlatform(string modelName)
+    {
+        if (string.IsNullOrEmpty(modelName)) return;
+        var tech = CarCompanyManager.Instance?.TechManager;
+        if (tech?.AvailableCars == null) return;
+        var car = tech.AvailableCars.FirstOrDefault(c => c != null && c.carName == modelName);
+        if (car != null) RegisterModelOnPlatform(car.platform, car);
     }
 
     /// <summary>
-    /// Проверяет, разблокирована ли технология для данного типа платформы.
+    /// Сбрасывает состояние всех платформ (при новой игре).
+    /// Вызывается из SaveLoadManager.
     /// </summary>
-    public bool IsPlatformTechUnlocked(PlatformType type)
+    public void ResetPlatforms()
     {
-        string techName = GetTechNameForPlatformType(type);
-        return CarCompanyManager.Instance.TechManager.IsTechResearched(techName);
-    }
-
-    private string GetTechNameForPlatformType(PlatformType type)
-    {
-        switch (type)
+        if (allPlatforms == null) return;
+        foreach (var p in allPlatforms)
         {
-            case PlatformType.City: return "Разработка Городская платформа";
-            case PlatformType.Offroad: return "Разработка Внедорожная платформа";
-            case PlatformType.Sport: return "Разработка Спортивная платформа";
-            case PlatformType.Truck: return "Разработка Грузовая платформа";
-            default: return "";
+            if (p == null) continue;
+            p.currentLevel = 0;
+            p.usedModelsCount = 0;
         }
     }
 
     /// <summary>
-    /// Начинает разработку платформы (если технология изучена и платформа не разработана).
+    /// Возвращает список платформ в разработке.
+    /// В новой системе разработка мгновенная — возвращаем пустой список.
     /// </summary>
-    public void DevelopPlatform(Platform platform)
+    public List<Platform> GetDevelopingPlatforms()
     {
-        if (platform == null) return;
-        if (platform.isDeveloped)
-        {
-            UIManager.Instance?.ShowNotification($"Платформа {platform.platformName} уже разработана.");
-            return;
-        }
-        if (developingPlatforms.Contains(platform))
-        {
-            UIManager.Instance?.ShowNotification($"Разработка {platform.platformName} уже идёт.");
-            return;
-        }
-
-        if (!IsPlatformTechUnlocked(platform.type))
-        {
-            UIManager.Instance?.ShowNotification($"Изучите технологию '{GetTechNameForPlatformType(platform.type)}' для разработки этой платформы.");
-            return;
-        }
-
-        var dm = CarCompanyManager.Instance.DifficultyManager;
-        float costModifier = dm.CurrentPlatformCostModifier;
-        float timeModifier = dm.CurrentPlatformTimeModifier;
-
-        float finalCost = platform.developmentCost * costModifier;
-        float finalTime = platform.developmentTimeMonths * timeModifier;
-
-        if (!CarCompanyManager.Instance.EconomyManager.SpendMoney(finalCost))
-        {
-            UIManager.Instance?.ShowNotification($"Не хватает денег! Нужно ${finalCost:F0} для разработки {platform.platformName}.");
-            return;
-        }
-
-        // Запускаем разработку
-        developingPlatforms.Add(platform);
-        developmentProgress[platform] = finalTime;
-
-        UIManager.Instance?.ShowNotification($"Разработка {platform.platformName} начата! Займёт {finalTime:F1} мес.");
-        UpdateUI();
+        return new List<Platform>();
     }
 
     /// <summary>
-    /// Обновляет прогресс разработки при смене месяца.
+    /// Прогресс разработки платформы (0..1).
+    /// В новой системе: 1 если разработана, иначе 0.
     /// </summary>
-    private void OnMonthChanged()
+    public float GetDevelopmentProgress(Platform platform)
     {
-        if (developingPlatforms.Count == 0) return;
-
-        List<Platform> toRemove = new List<Platform>();
-        foreach (var platform in developingPlatforms)
-        {
-            if (!developmentProgress.ContainsKey(platform)) continue;
-            developmentProgress[platform] -= 1f;
-            if (developmentProgress[platform] <= 0f)
-            {
-                CompleteDevelopment(platform);
-                toRemove.Add(platform);
-            }
-        }
-
-        foreach (var p in toRemove)
-        {
-            developingPlatforms.Remove(p);
-            developmentProgress.Remove(p);
-        }
-
-        UpdateUI();
+        if (platform == null) return 0f;
+        return platform.isDeveloped ? 1f : 0f;
     }
 
-    private void CompleteDevelopment(Platform platform)
+    public float GetDevelopmentProgress(string platformName)
     {
-        platform.isDeveloped = true;
-        developedPlatforms.Add(platform);
-        UIManager.Instance?.ShowNotification($"✅ Платформа {platform.platformName} разработана!");
-        SavePlatforms();
-        UpdateUI();
+        return GetDevelopmentProgress(GetPlatformByName(platformName));
     }
 
-    public bool IsPlatformDeveloped(Platform platform)
+    /// <summary>
+    /// Проверяет, разблокирована ли технология платформы.
+    /// </summary>
+    public bool IsPlatformTechUnlocked(Platform platform)
     {
-        return platform != null && platform.isDeveloped;
+        if (platform == null) return false;
+        return platform.isDeveloped;
+    }
+
+    public bool IsPlatformTechUnlocked(string platformName)
+    {
+        return IsPlatformTechUnlocked(GetPlatformByName(platformName));
+    }
+
+    // ============================================================
+    // НОВАЯ СИСТЕМА: МОДЕЛЬНЫЙ РЯД И УРОВНИ ПЛАТФОРМ
+    // ============================================================
+
+    public Platform GetPlatformByName(string platformName)
+    {
+        if (string.IsNullOrEmpty(platformName) || allPlatforms == null) return null;
+        return allPlatforms.FirstOrDefault(p => p != null && p.platformName == platformName);
+    }
+
+    /// <summary>
+    /// Улучшает платформу на следующий уровень (инстант, платно).
+    /// </summary>
+    public bool TryDevelopPlatform(Platform platform)
+    {
+        if (platform == null || platform.currentLevel >= platform.maxLevel) return false;
+
+        int cost = platform.NextLevelCost;
+        if (cost < 0) return false;
+
+        var economy = CarCompanyManager.Instance?.EconomyManager;
+        if (economy == null || !economy.SpendMoney(cost)) return false;
+
+        platform.currentLevel++;
+        CarCompanyManager.Instance?.UIManager?.ShowNotification(
+            $"Платформа «{platform.platformName}» улучшена до уровня {platform.currentLevel}!");
+
+        CarCompanyManager.Instance?.DemandManager?.UpdateDemand();
+        return true;
     }
 
     public float GetPlatformDiscount(CarBlueprint car)
     {
         if (car == null || car.platform == null) return 0f;
-        if (!car.platform.isDeveloped) return 0f;
-
-        float baseDiscount = car.platform.productionCostReduction;
-        float extra = CarCompanyManager.Instance.DifficultyManager.CurrentPlatformDiscountModifier;
-        // Эффект масштаба: каждая дополнительная модель увеличивает скидку на 2% (но не более 10%)
-        float scaleBonus = Mathf.Min(car.platform.usedModelsCount * 0.02f, 0.1f);
-        return Mathf.Clamp(baseDiscount + extra + scaleBonus, 0f, 0.5f);
+        return car.platform.CurrentDiscount;
     }
 
-    public void RegisterModelOnPlatform(Platform platform)
+    public float GetModelLineupDiscount(Platform platform)
     {
-        if (platform != null && platform.isDeveloped)
-        {
-            platform.usedModelsCount++;
-            SavePlatforms();
-        }
+        if (platform == null) return 0f;
+        int count = GetModelsOnPlatform(platform).Count;
+        return Mathf.Min(count * 0.05f, 0.20f);
     }
 
-    public List<Platform> GetDevelopedPlatforms() => developedPlatforms;
-    public List<Platform> GetDevelopingPlatforms() => developingPlatforms;
-    public float GetDevelopmentProgress(Platform platform)
+    public float GetTotalProductionDiscount(CarBlueprint car)
     {
-        return developmentProgress.TryGetValue(platform, out float progress) ? progress : 0f;
+        if (car == null || car.platform == null) return 0f;
+        return Mathf.Clamp(
+            GetPlatformDiscount(car) + GetModelLineupDiscount(car.platform),
+            0f, 0.50f);
     }
 
-    // ---- Сохранение/загрузка ----
-    public void SavePlatforms()
+    public List<CarBlueprint> GetModelsOnPlatform(Platform platform)
     {
-        // Сохраняем в PlayerPrefs или в SaveData
-        // Для простоты используем PlayerPrefs (но лучше в SaveData)
-        string developedNames = string.Join(",", developedPlatforms.Select(p => p.platformName));
-        PlayerPrefs.SetString("DevelopedPlatforms", developedNames);
-        // Также сохраняем прогресс
-        string progressData = "";
-        foreach (var kvp in developmentProgress)
-        {
-            progressData += kvp.Key.platformName + ":" + kvp.Value + ";";
-        }
-        PlayerPrefs.SetString("PlatformProgress", progressData);
-        PlayerPrefs.Save();
+        if (platform == null) return new List<CarBlueprint>();
+
+        var tech = CarCompanyManager.Instance?.TechManager;
+        if (tech == null || tech.AvailableCars == null) return new List<CarBlueprint>();
+
+        return tech.AvailableCars
+            .Where(c => c != null && c.platform == platform)
+            .ToList();
     }
 
-    public void LoadPlatformsFromSave()
-    {
-        developedPlatforms.Clear();
-        developingPlatforms.Clear();
-        developmentProgress.Clear();
+    public int GetModelCount(Platform platform) => GetModelsOnPlatform(platform).Count;
 
-        string saved = PlayerPrefs.GetString("DevelopedPlatforms", "");
-        if (!string.IsNullOrEmpty(saved))
-        {
-            var names = saved.Split(',');
-            foreach (var name in names)
-            {
-                var platform = allPlatforms.FirstOrDefault(p => p.platformName == name);
-                if (platform != null)
-                {
-                    platform.isDeveloped = true;
-                    developedPlatforms.Add(platform);
-                }
-            }
-        }
-
-        string progressSaved = PlayerPrefs.GetString("PlatformProgress", "");
-        if (!string.IsNullOrEmpty(progressSaved))
-        {
-            var entries = progressSaved.Split(';', System.StringSplitOptions.RemoveEmptyEntries);
-            foreach (var entry in entries)
-            {
-                var parts = entry.Split(':');
-                if (parts.Length == 2)
-                {
-                    var platform = allPlatforms.FirstOrDefault(p => p.platformName == parts[0]);
-                    if (platform != null && float.TryParse(parts[1], out float progress))
-                    {
-                        developingPlatforms.Add(platform);
-                        developmentProgress[platform] = progress;
-                    }
-                }
-            }
-        }
-    }
-
-    private void UpdateUI()
-    {
-        UIManager.Instance?.UpdatePlatformsUI();
-    }
     /// <summary>
-    /// Полный сброс состояния платформ (при новой игре).
+    /// Создаёт новый CarBlueprint на основе платформы и добавляет в TechManager.
     /// </summary>
-    public void ResetPlatforms()
+    public CarBlueprint CreateModelOnPlatform(Platform platform, string modelName, CarType carType, int basePrice, int productionCost)
     {
-        // 1. Очищаем списки
-        developedPlatforms.Clear();
-        developingPlatforms.Clear();
-        developmentProgress.Clear();
-
-        // 2. Сбрасываем флаги у всех ассетов платформ
-        if (allPlatforms != null)
+        if (platform == null || string.IsNullOrEmpty(modelName))
         {
-            foreach (var platform in allPlatforms)
-            {
-                if (platform == null) continue;
-                platform.isDeveloped = false;
-                platform.usedModelsCount = 0;
-            }
+            Debug.LogWarning("[PlatformManager] CreateModelOnPlatform: некорректные параметры");
+            return null;
         }
 
-        // 3. Чистим PlayerPrefs
-        PlayerPrefs.DeleteKey("DevelopedPlatforms");
-        PlayerPrefs.DeleteKey("PlatformProgress");
-        PlayerPrefs.Save();
+        if (!platform.isDeveloped)
+        {
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Платформа «{platform.platformName}» ещё не разработана!");
+            return null;
+        }
 
-        Debug.Log("PlatformManager: все платформы сброшены.");
+        var tech = CarCompanyManager.Instance?.TechManager;
+        if (tech == null)
+        {
+            Debug.LogWarning("[PlatformManager] TechManager не найден");
+            return null;
+        }
 
-        // 4. Обновляем UI
-        UpdateUI();
+        if (tech.AvailableCars != null && tech.AvailableCars.Any(c => c != null && c.carName == modelName))
+        {
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Модель «{modelName}» уже существует!");
+            return null;
+        }
+
+        var car = ScriptableObject.CreateInstance<CarBlueprint>();
+        car.carName = modelName;
+        car.platform = platform;
+        car.carType = carType;
+        car.basePrice = basePrice;
+        car.currentPrice = basePrice;
+        car.productionCost = productionCost;
+        car.demandMultiplier = 1f;
+        car.newsMultiplier = 1f;
+        car.currentLevel = 0;
+        car.carIcon = null;
+        car.carPrefab = null;
+
+        car.recipe = ScriptableObject.CreateInstance<CarRecipe>();
+        car.recipe.engineRequired = 1;
+        car.recipe.bodyRequired = 1;
+        car.recipe.wheelsRequired = 4;
+        car.recipe.electronicsRequired = 1;
+        car.recipe.assemblyCost = Mathf.Max(50, productionCost / 3);
+        car.recipe.isElectric = carType != null && (carType.typeName?.ToLower().Contains("электр") ?? false);
+
+        platform.usedModelsCount = GetModelCount(platform) + 1;
+
+        tech.RegisterCustomCar(car);
+
+        CarCompanyManager.Instance?.UIManager?.ShowNotification(
+            $"Модель «{modelName}» создана на платформе «{platform.platformName}»!");
+
+        CarCompanyManager.Instance?.DemandManager?.UpdateDemand();
+        return car;
     }
 }

@@ -62,6 +62,11 @@ public class CarCompanyManager : MonoBehaviour
 
     private void Awake()
     {
+        if (PlatformManager.Instance == null)
+        {
+            var pmGo = new GameObject("PlatformManager");
+            pmGo.AddComponent<PlatformManager>();
+        }
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
@@ -114,6 +119,12 @@ public class CarCompanyManager : MonoBehaviour
 
     private void Start()
     {
+        if (PlatformManager.Instance == null)
+        {
+            var pmGo = new GameObject("PlatformManager");
+            pmGo.AddComponent<PlatformManager>();
+        }
+
         UIManager.Initialize(uiDoc);
 
         float startMoney = 1000f;

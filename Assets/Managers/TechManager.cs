@@ -54,9 +54,18 @@ public class TechManager : MonoBehaviour
         economy.RecalculateModifiers(technologies);
         ui.CreateTechTree(technologies.ToList(), economy.TechCostMultiplier);
         ui.CreateCarCards(availableCars);
-        
     }
 
+    // ---- Регистрация кастомной машины (для PlatformManager.CreateModelOnPlatform) ----
+    public void RegisterCustomCar(CarBlueprint car)
+    {
+        if (car == null) return;
+        if (!createdCars.Contains(car))
+            createdCars.Add(car);
+        BuildAvailableCars();
+    }
+
+    // ---- Платформы ----
     private void GeneratePlatformTechnologies()
     {
         if (technologies == null) return;
@@ -88,7 +97,7 @@ public class TechManager : MonoBehaviour
         }
         technologies = techList.ToArray();
     }
-    // ---- Генерация тюнинговых технологий (с availableYear/Month) ----
+
     private void GenerateTuningTechnologies()
     {
         if (technologies != null && technologies.Any(t => t != null && t.techName == "power_1"))
@@ -121,7 +130,6 @@ public class TechManager : MonoBehaviour
         technologies = newTechs.ToArray();
     }
 
-    // ---- Генерация технологий открытия машин (с availableYear) ----
     private void GenerateCarUnlockTechnologies()
     {
         if (technologies != null && technologies.Any(t => t != null && t.unlockCarOnResearch))
@@ -161,13 +169,11 @@ public class TechManager : MonoBehaviour
         technologies = newTechs.ToArray();
     }
 
-    // ---- Создание специальных технологий ----
-        private void GenerateSpecialTechnologies()
+    private void GenerateSpecialTechnologies()
     {
         if (technologies == null) return;
         List<Technology> techList = technologies.ToList();
 
-        // ---- Bulk Production ----
         string bulkName = CarCompanyManager.Instance.BulkProductionTechName;
         if (!techList.Any(t => t != null && t.techName == bulkName))
         {
@@ -186,7 +192,6 @@ public class TechManager : MonoBehaviour
             techList.Add(bulkTech);
         }
 
-        // ---- Car Upgrade ----
         string upgradeName = CarCompanyManager.Instance.CarUpgradeTechName;
         if (!techList.Any(t => t != null && t.techName == upgradeName))
         {
@@ -205,7 +210,6 @@ public class TechManager : MonoBehaviour
             techList.Add(upgradeTech);
         }
 
-        // ---- Производство деталей ----
         string[] partTypes = { "Engine", "Body", "Wheels", "Electronics", "Battery" };
         foreach (string part in partTypes)
         {
@@ -230,7 +234,6 @@ public class TechManager : MonoBehaviour
             }
         }
 
-        // ---- Улучшение склада (до 5 уровней) ----
         for (int i = 1; i <= 5; i++)
         {
             string techName = $"Улучшение склада {i}";
@@ -252,7 +255,6 @@ public class TechManager : MonoBehaviour
             }
         }
 
-        // ---- Типы рекламы ----
         string[] adTypes = { "TV", "Internet", "Print", "Social" };
         int[] adCosts = { 150, 200, 120, 180 };
         int[] adYears = { 2025, 2025, 2025, 2026 };
@@ -279,17 +281,16 @@ public class TechManager : MonoBehaviour
             }
         }
 
-        // ---- Новые технологии (электромобили, гибрид, автопилот) ----
         string[] newTechs = { "Электромобиль", "Гибридный двигатель", "Автопилот" };
         int[] costs = { 800, 600, 1200 };
         int[] years = { 2026, 2025, 2027 };
         int[] months = { 1, 7, 1 };
-        
+
         for (int i = 0; i < newTechs.Length; i++)
         {
             string techName = newTechs[i];
             if (techList.Any(t => t != null && t.techName == techName)) continue;
-            
+
             Technology tech = new Technology();
             tech.techName = techName;
             tech.description = techName == "Электромобиль" ? "Позволяет производить электромобили (требует батареи)" :
@@ -298,7 +299,6 @@ public class TechManager : MonoBehaviour
             tech.researchCost = costs[i];
             tech.isResearched = false;
 
-            // --- ЦЕПОЧКА ЗАВИСИМОСТЕЙ ---
             if (techName == "Электромобиль")
                 tech.requiredTechNames = new string[] { "Гибридный двигатель" };
             else if (techName == "Гибридный двигатель")
@@ -311,19 +311,18 @@ public class TechManager : MonoBehaviour
             tech.priceModifier = techName == "Автопилот" ? 1.3f : 1f;
             tech.demandModifier = techName == "Автопилот" ? 1.2f : 1f;
             tech.unlockCarOnResearch = techName != "Автопилот";
-            tech.unlockedCar = techName == "Электромобиль" ? CreateElectricCar() : 
+            tech.unlockedCar = techName == "Электромобиль" ? CreateElectricCar() :
                             techName == "Гибридный двигатель" ? CreateHybridCar() : null;
             tech.availableYear = years[i];
             tech.availableMonth = months[i];
             techList.Add(tech);
         }
 
-        // ---- Международная экспансия и патенты ----
         string[] specialTechs = { "Международная экспансия", "Патентное право" };
         int[] specialCosts = { 600, 500 };
         int[] specialYears = { 2025, 2025 };
         int[] specialMonths = { 1, 1 };
-        
+
         for (int i = 0; i < specialTechs.Length; i++)
         {
             string techName = specialTechs[i];
@@ -349,72 +348,57 @@ public class TechManager : MonoBehaviour
         technologies = techList.ToArray();
     }
 
-        /// <summary>
-    /// Создание электромобиля.
-    /// </summary>
     private CarBlueprint CreateElectricCar()
     {
         CarBlueprint car = ScriptableObject.CreateInstance<CarBlueprint>();
         car.carName = "Электромобиль";
         car.basePrice = 400;
         car.currentPrice = 400;
-        
-        // Создаем уникальный рецепт для EV
+
         car.recipe = ScriptableObject.CreateInstance<CarRecipe>();
-        car.recipe.engineRequired = 0;      // ДВС не нужен!
+        car.recipe.engineRequired = 0;
         car.recipe.bodyRequired = 1;
         car.recipe.wheelsRequired = 4;
-        car.recipe.electronicsRequired = 3; // Больше электроники
-        car.recipe.batteryRequired = 1;     // Нужна 1 батарея
+        car.recipe.electronicsRequired = 3;
+        car.recipe.batteryRequired = 1;
         car.recipe.isElectric = true;
-        car.recipe.assemblyCost = 150;      // Электромобили дороже в сборке
-        car.recipe.batteryPrice = 80f;      // Цена батареи для расчета себестоимости
+        car.recipe.assemblyCost = 150;
+        car.recipe.batteryPrice = 80f;
 
-        // Характеристики
         car.demandMultiplier = 1.5f;
         car.currentLevel = 0;
-        
-        // Флаги электромобиля
         car.isElectric = true;
         car.maxRange = 400;
         car.currentRange = 400;
-        
+
         return car;
     }
 
-        /// <summary>
-    /// Создание гибридного автомобиля.
-    /// </summary>
     private CarBlueprint CreateHybridCar()
     {
         CarBlueprint car = ScriptableObject.CreateInstance<CarBlueprint>();
         car.carName = "Гибрид";
         car.basePrice = 300;
         car.currentPrice = 300;
-        
-        // Гибридный рецепт: 1 ДВС, 1 кузов, 4 колеса, 2 электроники, 1 батарея
+
         car.recipe = ScriptableObject.CreateInstance<CarRecipe>();
-        car.recipe.engineRequired = 1; 
+        car.recipe.engineRequired = 1;
         car.recipe.bodyRequired = 1;
         car.recipe.wheelsRequired = 4;
         car.recipe.electronicsRequired = 2;
-        car.recipe.batteryRequired = 1; // Гибриду тоже нужна батарея
-        car.recipe.isElectric = true;   // Считаем гибрид частично электрическим
+        car.recipe.batteryRequired = 1;
+        car.recipe.isElectric = true;
         car.recipe.assemblyCost = 100;
-        
+
         car.demandMultiplier = 1.2f;
         car.currentLevel = 0;
-        
         car.isElectric = true;
-        car.maxRange = 600; // Больший запас хода за счет ДВС
+        car.maxRange = 600;
         car.currentRange = 600;
-        
+
         return car;
     }
 
-    /// <summary>
-    /// Создание рецепта для машины.
-    /// </summary>
     private CarRecipe CreateRecipe(int engine, int body, int wheels, int electronics)
     {
         CarRecipe recipe = ScriptableObject.CreateInstance<CarRecipe>();
@@ -426,9 +410,6 @@ public class TechManager : MonoBehaviour
         return recipe;
     }
 
-    /// <summary>
-    /// Применение скидки на исследования (для инвестиций).
-    /// </summary>
     public void ApplyResearchDiscount(float discount)
     {
         researchDiscount = Mathf.Clamp(discount, 0f, 0.3f);
@@ -442,7 +423,6 @@ public class TechManager : MonoBehaviour
         return IsTechResearched(techName);
     }
 
-    // ---- Добавление кастомных технологий из ассетов ----
     private void AddAdditionalTechnologies()
     {
         var additionalAssets = CarCompanyManager.Instance.AdditionalTechnologies;
@@ -475,7 +455,6 @@ public class TechManager : MonoBehaviour
         technologies = techList.ToArray();
     }
 
-    // ---- Доступные машины (пересборка из всех источников) ----
     private void BuildAvailableCars()
     {
         HashSet<CarBlueprint> uniqueCars = new HashSet<CarBlueprint>();
@@ -508,10 +487,8 @@ public class TechManager : MonoBehaviour
         ui.CreateCarCards(availableCars);
     }
 
-    // ---- Исследование (с демо-ограничениями) ----
     public void ResearchTechnology(Technology tech)
     {
-        
         if (tech == null) return;
         if (tech.isResearched)
         {
@@ -519,11 +496,10 @@ public class TechManager : MonoBehaviour
             return;
         }
 
-        // ---- ДЕМО-ОГРАНИЧЕНИЕ: проверка лимита технологий ----
         #if DEMO_BUILD
         if (DemoManager.Instance != null && !DemoManager.Instance.CanResearchTechnology())
         {
-            return; // Демо не позволяет исследовать больше технологий
+            return;
         }
         #endif
 
@@ -558,10 +534,28 @@ public class TechManager : MonoBehaviour
         tech.isResearched = true;
         ui.ShowNotification($"Технология '{tech.techName}' исследована!");
 
-        // ---- ДЕМО-ОГРАНИЧЕНИЕ: регистрация исследования ----
         #if DEMO_BUILD
         DemoManager.Instance?.RegisterTechnologyResearched();
         #endif
+
+        // ---- 🎄 Если это технология платформы — активируем платформу ----
+        if (tech.techName.StartsWith("Разработка "))
+        {
+            string platformName = tech.techName.Substring("Разработка ".Length).Trim();
+            var platform = PlatformManager.Instance?.GetPlatformByName(platformName);
+            if (platform != null)
+            {
+                if (platform.currentLevel < 1)
+                {
+                    platform.currentLevel = 1;
+                    ui.ShowNotification($"Платформа «{platformName}» разблокирована!");
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"[TechManager] PlatformManager не нашёл платформу «{platformName}»");
+            }
+        }
 
         string techName = tech.techName;
         for (int i = 0; i < tuningParamNames.Length; i++)
@@ -603,10 +597,10 @@ public class TechManager : MonoBehaviour
         }
 
         demand.UpdateDemand();
-        // ---- Обновляем окно платформ, если оно открыто ----
+
         if (UIManager.Instance != null)
         {
-            UIManager.Instance.UpdatePlatformsUI();
+            UIManager.Instance.RefreshPlatformsUI();
         }
 
         for (int i = 0; i < tuningParamNames.Length; i++)
@@ -628,11 +622,8 @@ public class TechManager : MonoBehaviour
                 break;
             }
         }
-        if (UIManager.Instance != null)
-            UIManager.Instance.UpdatePlatformsUI();
     }
 
-    // ---- Тюнинг ----
     public Technology GetTuningTech(string param, int level)
     {
         return technologies.FirstOrDefault(t => t != null && t.techName == $"{param}_{level}");
@@ -670,9 +661,7 @@ public class TechManager : MonoBehaviour
         int currentYear = GameTimeManager.Instance.currentYear;
         int currentMonth = GameTimeManager.Instance.currentMonth;
         if (!tech.IsAvailable(currentYear, currentMonth))
-        {
             cost = Mathf.RoundToInt(cost * 2f);
-        }
         return economy.Money >= cost;
     }
 
@@ -702,9 +691,7 @@ public class TechManager : MonoBehaviour
         int currentYear = GameTimeManager.Instance.currentYear;
         int currentMonth = GameTimeManager.Instance.currentMonth;
         if (!tech.IsAvailable(currentYear, currentMonth))
-        {
             cost = Mathf.RoundToInt(cost * 2f);
-        }
         if (!economy.SpendMoney(cost))
         {
             ui.ShowNotification($"Не хватает денег! Нужно ${cost}");
@@ -738,7 +725,6 @@ public class TechManager : MonoBehaviour
         ui.RefreshTechButtons();
     }
 
-    // ---- Улучшение машины (создание новой версии) ----
     public void UpgradeCar(CarBlueprint car)
     {
         if (car == null) return;
@@ -762,7 +748,6 @@ public class TechManager : MonoBehaviour
             return;
         }
 
-        // Берём данные для следующего уровня (индекс nextLevel - 1, т.к. levels[0] -> уровень 1)
         LevelData nextLevelData = car.levels[nextLevel - 1];
         if (nextLevelData == null)
         {
@@ -784,48 +769,33 @@ public class TechManager : MonoBehaviour
             return;
         }
 
-        // --- Применяем параметры нового уровня ---
         upgradedCar.currentLevel = nextLevel;
-
-        // Модель
         if (nextLevelData.prefab != null)
             upgradedCar.carPrefab = nextLevelData.prefab;
-
-        // Цена и экономика
         upgradedCar.currentPrice = nextLevelData.levelPrice;
-        upgradedCar.basePrice = nextLevelData.levelPrice; // для корректного ограничения изменения цены
+        upgradedCar.basePrice = nextLevelData.levelPrice;
         upgradedCar.productionCost = nextLevelData.productionCost;
         upgradedCar.demandMultiplier = nextLevelData.demandMultiplier;
-
-        // Тюнинг (максимальные значения)
         upgradedCar.tuningPower = nextLevelData.tuningPower;
         upgradedCar.tuningEconomy = nextLevelData.tuningEconomy;
         upgradedCar.tuningDesign = nextLevelData.tuningDesign;
         upgradedCar.tuningSafety = nextLevelData.tuningSafety;
-
-        // Сброс текущих значений тюнинга
         upgradedCar.currentPower = 0;
         upgradedCar.currentEconomy = 0;
         upgradedCar.currentDesign = 0;
         upgradedCar.currentSafety = 0;
-
-        // Рецепт
         if (nextLevelData.recipe != null)
             upgradedCar.ApplyRecipe(nextLevelData.recipe);
 
-        // Добавляем созданную машину в список
         createdCars.Add(upgradedCar);
         BuildAvailableCars();
 
-        // Обновляем UI
         ui.ShowNotification($"Новая версия {upgradedCar.GetDisplayName()} создана! Цена: ${upgradedCar.currentPrice}");
         ui.UpdateMoneyLabels();
         ui.UpdateCarCards();
         demand.UpdateDemand();
     }
 
-
-    // ---- Проверки ----
     public bool IsCarUpgradeUnlocked()
     {
         string upgradeTechName = CarCompanyManager.Instance.CarUpgradeTechName;
@@ -858,7 +828,6 @@ public class TechManager : MonoBehaviour
         ui.RefreshTechButtons();
     }
 
-    // ---- Сброс ----
     public void ResetTechs()
     {
         if (technologies != null)
@@ -885,7 +854,6 @@ public class TechManager : MonoBehaviour
         ui.CreateCarCards(availableCars);
     }
 
-    // ---- Загрузка из сохранения (ИСПРАВЛЕНО) ----
     public void LoadFromSave(SaveData data)
     {
         if (technologies != null)
@@ -1018,7 +986,6 @@ public class TechManager : MonoBehaviour
         data.createdCarsData = GetCreatedCarsData();
     }
 
-    // ---- Сохранение/загрузка созданных машин (с ценой) ----
     public List<CarBlueprintSaveData> GetCreatedCarsData()
     {
         List<CarBlueprintSaveData> list = new List<CarBlueprintSaveData>();
@@ -1047,7 +1014,6 @@ public class TechManager : MonoBehaviour
         return list;
     }
 
-    // ---- Загрузка созданных машин из сохранения ----
     public void LoadCreatedCars(List<CarBlueprintSaveData> dataList)
     {
         createdCars.Clear();
@@ -1067,7 +1033,6 @@ public class TechManager : MonoBehaviour
             newCar.currentEconomy = data.currentEconomy;
             newCar.currentDesign = data.currentDesign;
             newCar.currentSafety = data.currentSafety;
-            // Загружаем спрос в правильное место
             if (newCar.levels != null && newCar.currentLevel >= 0 && newCar.currentLevel < newCar.levels.Length)
                 newCar.levels[newCar.currentLevel].demandMultiplier = data.demandMultiplier;
             else

@@ -130,7 +130,7 @@ public class ProductionManager : MonoBehaviour
         if (car.platform != null && car.platform.isDeveloped)
         {
             discount = PlatformManager.Instance.GetPlatformDiscount(car);
-            PlatformManager.Instance.RegisterModelOnPlatform(car.platform);
+            PlatformManager.Instance.RegisterModelOnPlatform(car);
         }
         int finalCost = Mathf.RoundToInt(baseCost * (1f - discount));
 

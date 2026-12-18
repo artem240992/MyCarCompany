@@ -7,7 +7,7 @@ public class CarBlueprint : ScriptableObject
     [Header("Основные параметры")]
     public string carName;
     public GameObject carPrefab;
-    public string transmissionType = "АКПП"; // по умолчанию
+    public string transmissionType = "АКПП";
     public int basePrice;
     public int productionCost;
     public int currentLevel = 0;
@@ -16,9 +16,8 @@ public class CarBlueprint : ScriptableObject
     [HideInInspector] public int finalAssemblyCostWithOptions = -1;
 
     public bool isElectric;
-    public int currentRange;      // запас хода (км)
+    public int currentRange;
     public int maxRange;
-
 
     [Header("Текущая конфигурация игрока")]
     public string selectedTrimName = "";
@@ -26,13 +25,13 @@ public class CarBlueprint : ScriptableObject
     public List<string> selectedOptionNames = new List<string>();
 
     [Header("История спроса")]
-    public List<float> demandHistory = new List<float>(); // последние 12 месяцев
+    public List<float> demandHistory = new List<float>();
 
     [Header("Платформа")]
-    public Platform platform; // если null, модель разрабатывается без платформы
+    public Platform platform;
 
     [Header("Тип автомобиля")]
-    public CarType carType; // если не задан, используется своя сезонность
+    public CarType carType;
 
     [Header("Настройки уровней")]
     public LevelData[] levels;
@@ -42,7 +41,6 @@ public class CarBlueprint : ScriptableObject
     public int tuningEconomy = 0;
     public int tuningDesign = 0;
     public int tuningSafety = 0;
-    
 
     [Header("Тюнинг (тек.)")]
     public int currentPower = 0;
@@ -66,7 +64,7 @@ public class CarBlueprint : ScriptableObject
     public DemandRange[] newsDemandRanges;
     public float newsMultiplier = 1f;
 
-    [Header("Сезонные множители спроса (по месяцам, январь-декабрь)")]
+    [Header("Сезонные множители спроса (январь-декабрь)")]
     public float[] seasonalDemandMultipliers = new float[12]
     {
         1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f
@@ -87,7 +85,6 @@ public class CarBlueprint : ScriptableObject
         newCar.carPrefab = this.carPrefab;
         newCar.transmissionType = this.transmissionType;
         newCar.carType = this.carType;
-        // Копирование истории спроса
         newCar.demandHistory = new List<float>(this.demandHistory);
         newCar.basePrice = this.basePrice;
         newCar.productionCost = this.productionCost;
@@ -120,14 +117,12 @@ public class CarBlueprint : ScriptableObject
                 newCar.newsDemandRanges[i] = this.newsDemandRanges[i];
         }
 
-        // Клонирование основного рецепта
         if (this.recipe != null)
         {
             newCar.recipe = ScriptableObject.CreateInstance<CarRecipe>();
             CopyRecipe(this.recipe, newCar.recipe);
         }
 
-        // Копирование уровней (LevelData)
         if (this.levels != null)
         {
             newCar.levels = new LevelData[this.levels.Length];
@@ -147,7 +142,6 @@ public class CarBlueprint : ScriptableObject
                     copy.tuningDesign = original.tuningDesign;
                     copy.tuningSafety = original.tuningSafety;
 
-                    // Клонирование рецепта уровня
                     if (original.recipe != null)
                     {
                         copy.recipe = ScriptableObject.CreateInstance<CarRecipe>();
@@ -159,7 +153,6 @@ public class CarBlueprint : ScriptableObject
             }
         }
 
-        // ДОБАВИТЬ ЭТИ СТРОКИ:
         newCar.selectedTrimName = this.selectedTrimName;
         newCar.selectedTransmission = this.selectedTransmission;
         newCar.selectedOptionNames = new List<string>(this.selectedOptionNames);
@@ -180,7 +173,6 @@ public class CarBlueprint : ScriptableObject
         target.electronicsPrice = source.electronicsPrice;
         target.batteryPrice = source.batteryPrice;
 
-        // Копирование сезонных множителей
         if (source.seasonalCostMultipliers != null)
         {
             target.seasonalCostMultipliers = (float[])source.seasonalCostMultipliers.Clone();
@@ -209,7 +201,6 @@ public class CarBlueprint : ScriptableObject
         recipe.electronicsPrice = newRecipe.electronicsPrice;
         recipe.batteryPrice = newRecipe.batteryPrice;
 
-        // Копируем сезонные множители
         if (newRecipe.seasonalCostMultipliers != null)
         {
             recipe.seasonalCostMultipliers = (float[])newRecipe.seasonalCostMultipliers.Clone();
@@ -235,12 +226,10 @@ public class CarBlueprint : ScriptableObject
 
     public float GetDemandPriceModifier()
     {
-        // Используем CurrentDemandMultiplier, который уже включает сезонность спроса
         float demand = CurrentDemandMultiplier;
         return 0.8f + 0.4f * demand;
     }
 
-    // Получение модифицированной стоимости сборки (учитывает сезонность рецепта)
     public int GetModifiedAssemblyCost()
     {
         CarRecipe currentRecipe = GetCurrentRecipe();
@@ -248,12 +237,17 @@ public class CarBlueprint : ScriptableObject
         return currentRecipe.GetModifiedAssemblyCost();
     }
 
+    /// <summary>
+    /// Себестоимость с учётом уровня, скидки платформы и модельного ряда.
+    /// </summary>
     public int GetProductionCostWithLevel()
     {
         float baseCost = (levels != null && currentLevel > 0 && currentLevel - 1 < levels.Length && levels[currentLevel - 1] != null)
             ? levels[currentLevel - 1].productionCost
             : productionCost;
-        return Mathf.RoundToInt(baseCost * (1f + currentLevel * 0.1f));
+
+        float discount = PlatformManager.Instance?.GetTotalProductionDiscount(this) ?? 0f;
+        return Mathf.RoundToInt(baseCost * (1f + currentLevel * 0.1f) * (1f - discount));
     }
 
     public int GetModifiedPrice(float priceModifier)
@@ -263,25 +257,17 @@ public class CarBlueprint : ScriptableObject
         float finalPrice = tuningPrice * priceModifier * GetDemandPriceModifier();
         if (isElectric && CarCompanyManager.Instance.EconomyManager.IsEvSubsidyActive)
         {
-            finalPrice *= 1.15f; // +15% к цене продажи (государство доплачивает)
+            finalPrice *= 1.15f;
         }
         return Mathf.RoundToInt(finalPrice);
     }
 
-    /// <summary>
-/// Вычисляет рейтинг автомобиля (от 1 до 10) на основе цены, качества и уровня.
-/// </summary>
     public float CalculateRating(float priceModifier)
     {
-        // Качество: сумма параметров тюнинга (каждый даёт 0.5 балла) + бонус за уровень (2 балла за уровень)
         float quality = (currentPower + currentEconomy + currentDesign + currentSafety) * 0.5f + currentLevel * 2f;
-        // Цена с учётом модификаторов
         float price = GetModifiedPrice(priceModifier);
-        // Базовый коэффициент: чем ниже цена относительно базовой, тем выше рейтинг
-        float priceFactor = (basePrice + 50f) / (price + 50f); // сглаживание для крайних цен
-        // Итоговая оценка
+        float priceFactor = (basePrice + 50f) / (price + 50f);
         float rating = quality * priceFactor * 0.8f;
-        // Ограничиваем диапазон 1-10
         return Mathf.Clamp(rating, 1f, 10f);
     }
 
@@ -309,11 +295,10 @@ public class CarBlueprint : ScriptableObject
     {
         get
         {
-            float baseDemand = (levels != null && currentLevel > 0 && currentLevel - 1 < levels.Length) 
-                ? levels[currentLevel - 1].demandMultiplier 
+            float baseDemand = (levels != null && currentLevel > 0 && currentLevel - 1 < levels.Length)
+                ? levels[currentLevel - 1].demandMultiplier
                 : demandMultiplier;
 
-            // 🛡 Защита от «мусорных» значений (если в ScriptableObject случайно стоит цена)
             if (baseDemand < 0.1f || baseDemand > 10f)
             {
                 Debug.LogWarning($"[CarBlueprint] {carName}: некорректный demandMultiplier = {baseDemand}, сбрасываем на 1.0");
@@ -323,7 +308,6 @@ public class CarBlueprint : ScriptableObject
                     levels[currentLevel - 1].demandMultiplier = 1f;
             }
 
-            // Сезонность применяется в DemandManager, здесь — только базовый спрос и новости
             return baseDemand * newsMultiplier;
         }
     }

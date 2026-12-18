@@ -805,7 +805,7 @@ public class UIManager : MonoBehaviour
         SubscribeButton("ClosePlatformsButton", ClosePlatformsWindow);
         SubscribeButton("SaveConfiguratorButton", ApplyConfigurator);
         if (developPlatformButton != null)
-            developPlatformButton.clicked += OnDevelopPlatformClicked;
+            developPlatformButton.style.display = DisplayStyle.None; // кнопка устарела
 
         if (platformsOverlay != null)
             platformsOverlay.style.display = DisplayStyle.None;
@@ -4109,90 +4109,13 @@ public class UIManager : MonoBehaviour
 
     private void SetupPlatformsListView()
     {
-        if (platformsListView == null) return;
-
-        platformsListView.makeItem = () =>
-        {
-            var row = new VisualElement();
-            row.style.flexDirection = FlexDirection.Row;
-            row.style.alignItems = Align.Center;
-            row.style.paddingTop = 6;
-            row.style.paddingBottom = 6;
-            row.style.paddingLeft = 8;
-            row.style.paddingRight = 8;
-            row.style.borderBottomWidth = 1;
-            row.style.borderBottomColor = new Color(0.2f, 0.2f, 0.2f);
-
-            var nameLabel = new Label { name = "PlatformName" };
-            nameLabel.style.width = 180;
-            nameLabel.style.color = isDarkTheme ? Color.white : Color.black;
-            nameLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
-
-            var typeLabel = new Label { name = "PlatformType" };
-            typeLabel.style.width = 100;
-            typeLabel.style.color = new Color(0.8f, 0.8f, 0.8f);
-
-            var costLabel = new Label { name = "PlatformCost" };
-            costLabel.style.width = 100;
-            costLabel.style.color = Color.yellow;
-
-            var timeLabel = new Label { name = "PlatformTime" };
-            timeLabel.style.width = 80;
-            timeLabel.style.color = new Color(0.8f, 0.8f, 0.8f);
-
-            var discountLabel = new Label { name = "PlatformDiscount" };
-            discountLabel.style.width = 100;
-            discountLabel.style.color = new Color(0.56f, 0.93f, 0.56f);
-
-            var statusLabel = new Label { name = "PlatformStatus" };
-            statusLabel.style.flexGrow = 1;
-            statusLabel.style.color = Color.white;
-
-            row.Add(nameLabel);
-            row.Add(typeLabel);
-            row.Add(costLabel);
-            row.Add(timeLabel);
-            row.Add(discountLabel);
-            row.Add(statusLabel);
-            return row;
-        };
-
-        platformsListView.bindItem = (element, index) =>
-        {
-            if (platformsListView.itemsSource == null || index >= platformsListView.itemsSource.Count) return;
-            var data = (PlatformDisplayData)platformsListView.itemsSource[index];
-            var platform = data.platform;
-            var dm = CarCompanyManager.Instance.DifficultyManager;
-
-            element.Q<Label>("PlatformName").text = platform.platformName;
-            element.Q<Label>("PlatformType").text = platform.type.ToString();
-            element.Q<Label>("PlatformCost").text = $"${platform.developmentCost * dm.CurrentPlatformCostModifier:F0}";
-            element.Q<Label>("PlatformTime").text = $"{platform.developmentTimeMonths * dm.CurrentPlatformTimeModifier:F1} мес.";
-            element.Q<Label>("PlatformDiscount").text = $"-{platform.productionCostReduction * 100:F0}%";
-
-            var status = element.Q<Label>("PlatformStatus");
-            if (data.isDeveloped)
-            {
-                status.text = "✅ Разработана";
-                status.style.color = Color.green;
-            }
-            else if (data.isDeveloping)
-            {
-                status.text = $"⏳ В разработке ({data.progress:F1} мес.)";
-                status.style.color = Color.yellow;
-            }
-            else if (data.canDevelop)
-            {
-                status.text = "🔧 Доступна для разработки";
-                status.style.color = Color.white;
-            }
-            else
-            {
-                status.text = "🔒 Изучите технологию";
-                status.style.color = Color.gray;
-            }
-        };
+        // Метод оставлен для совместимости, но больше не использует ListView.
+    // Данные рендерятся через RefreshPlatformsUI() в ScrollView/контейнер.
+    var listView = platformsOverlay?.Q<ListView>("PlatformsList");
+    if (listView != null)
+        listView.style.display = DisplayStyle.None;
     }
+
     private Sprite LoadCarIcon(string carName)
     {
         if (string.IsNullOrEmpty(carName)) return null;
@@ -5735,7 +5658,152 @@ public class UIManager : MonoBehaviour
         if (platformsOverlay == null) return;
         platformsOverlay.style.display = DisplayStyle.Flex;
         AnimateWindowOpen(platformsOverlay);
-        UpdatePlatformsUI();
+        RefreshPlatformsUI();
+    }
+
+    private void OpenModelCreator(Platform platform)
+    {
+        if (platform == null) return;
+
+        // Простое создание через диалог с параметрами по умолчанию
+        // (если хотите полноценный UI-конструктор — добавьте ModelCreatorOverlay в UXML)
+
+        string modelName = $"{platform.platformName} — Модель {platform.usedModelsCount + 1}";
+        int basePrice = 5000 + platform.currentLevel * 1000;
+        int productionCost = 2000 + platform.currentLevel * 500;
+
+        var car = PlatformManager.Instance?.CreateModelOnPlatform(platform, modelName, null, basePrice, productionCost);
+        if (car != null)
+        {
+            RefreshPlatformsUI();
+            RefreshCarList();
+        }
+    }
+
+    public void RefreshPlatformsUI()
+    {
+        if (platformsOverlay == null) return;
+
+        // Ищем ScrollView с контейнером (или переиспользуем ListView через контейнер)
+        var container = platformsOverlay.Q<VisualElement>("PlatformsListContainer");
+        if (container == null)
+        {
+            // Если в UXML ещё старый ListView — создаём контейнер программно
+            var listView = platformsOverlay.Q<ListView>("PlatformsList");
+            if (listView != null)
+            {
+                listView.style.display = DisplayStyle.None;
+                var scroll = platformsOverlay.Q<ScrollView>();
+                if (scroll != null)
+                {
+                    scroll.Clear();
+                    container = new VisualElement { name = "PlatformsListContainer" };
+                    container.style.flexDirection = FlexDirection.Column;
+                    scroll.Add(container);
+                }
+            }
+        }
+
+        if (container == null) return;
+        container.Clear();
+
+        var manager = PlatformManager.Instance;
+        if (manager == null || manager.allPlatforms == null)
+        {
+            container.Add(new Label("PlatformManager не найден в сцене."));
+            return;
+        }
+
+        foreach (var platform in manager.allPlatforms)
+        {
+            if (platform == null) continue;
+
+            var card = new VisualElement();
+            card.style.backgroundColor = isDarkTheme ? new Color(0.18f, 0.18f, 0.18f) : new Color(0.95f, 0.95f, 0.95f);
+            card.style.borderTopLeftRadius = 8; card.style.borderTopRightRadius = 8;
+            card.style.borderBottomLeftRadius = 8; card.style.borderBottomRightRadius = 8;
+            card.style.paddingTop = 10; card.style.paddingBottom = 10;
+            card.style.paddingLeft = 12; card.style.paddingRight = 12;
+            card.style.marginBottom = 8;
+            card.style.borderTopWidth = 1; card.style.borderBottomWidth = 1;
+            card.style.borderLeftWidth = 1; card.style.borderRightWidth = 1;
+            card.style.borderTopColor = new Color(0.7f, 0.7f, 0.7f);
+            card.style.borderBottomColor = new Color(0.7f, 0.7f, 0.7f);
+            card.style.borderLeftColor = new Color(0.7f, 0.7f, 0.7f);
+            card.style.borderRightColor = new Color(0.7f, 0.7f, 0.7f);
+
+            var title = new Label($"{platform.platformName}  (ур. {platform.currentLevel}/{platform.maxLevel})");
+            title.style.fontSize = 16;
+            title.style.color = isDarkTheme ? Color.white : Color.black;
+            title.style.unityFontStyleAndWeight = FontStyle.Bold;
+            card.Add(title);
+
+            if (!string.IsNullOrEmpty(platform.description))
+            {
+                var desc = new Label(platform.description);
+                desc.style.fontSize = 12;
+                desc.style.color = isDarkTheme ? new Color(0.7f, 0.7f, 0.7f) : new Color(0.3f, 0.3f, 0.3f);
+                desc.style.marginTop = 2;
+                desc.style.whiteSpace = WhiteSpace.Normal;
+                card.Add(desc);
+            }
+
+            int modelCount = manager.GetModelCount(platform);
+            var stats = new Label(
+                $"Скидка: −{platform.CurrentDiscount * 100:F0}%  |  Моделей: {modelCount} (+{Mathf.Min(modelCount * 5, 20)}% к скидке)  |  Тюнинг: +{platform.CurrentTuningBonus * 100:F0}%");
+            stats.style.fontSize = 12;
+            stats.style.color = isDarkTheme ? new Color(0.85f, 0.85f, 0.85f) : new Color(0.2f, 0.2f, 0.2f);
+            stats.style.marginTop = 4;
+            card.Add(stats);
+
+            var actions = new VisualElement();
+            actions.style.flexDirection = FlexDirection.Row;
+            actions.style.marginTop = 6;
+            actions.style.flexWrap = Wrap.Wrap;
+
+            if (platform.currentLevel < platform.maxLevel)
+            {
+                int cost = platform.NextLevelCost;
+                var improveBtn = new Button(() =>
+                {
+                    if (manager.TryDevelopPlatform(platform))
+                        RefreshPlatformsUI();
+                });
+                improveBtn.text = platform.currentLevel == 0
+                    ? $"Разработать (${cost})"
+                    : $"Улучшить до ур. {platform.currentLevel + 1} (${cost})";
+                improveBtn.style.marginRight = 6;
+                improveBtn.style.marginBottom = 4;
+                improveBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
+                improveBtn.style.color = Color.black;
+                improveBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                actions.Add(improveBtn);
+            }
+            else
+            {
+                var maxLabel = new Label("Максимальный уровень");
+                maxLabel.style.fontSize = 12;
+                maxLabel.style.color = new Color(0.1f, 0.5f, 0.1f);
+                maxLabel.style.marginRight = 10;
+                maxLabel.style.marginBottom = 4;
+                actions.Add(maxLabel);
+            }
+
+            // Кнопка «Создать модель» (только если платформа разработана)
+            if (platform.isDeveloped)
+            {
+                var createBtn = new Button(() => OpenModelCreator(platform));
+                createBtn.text = "🚗 Создать модель";
+                createBtn.style.marginBottom = 4;
+                createBtn.style.backgroundColor = new Color(0.4f, 0.7f, 0.95f);
+                createBtn.style.color = Color.black;
+                createBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                actions.Add(createBtn);
+            }
+
+            card.Add(actions);
+            container.Add(card);
+        }
     }
 
     private void ClosePlatformsWindow()
@@ -5760,7 +5828,7 @@ public class UIManager : MonoBehaviour
                 isDeveloped = platform.isDeveloped,
                 isDeveloping = manager.GetDevelopingPlatforms().Contains(platform),
                 progress = manager.GetDevelopmentProgress(platform),
-                canDevelop = manager.IsPlatformTechUnlocked(platform.type) && !platform.isDeveloped && !manager.GetDevelopingPlatforms().Contains(platform)
+                canDevelop = manager.IsPlatformTechUnlocked(platform) && !platform.isDeveloped && !manager.GetDevelopingPlatforms().Contains(platform)
             };
             list.Add(data);
         }
@@ -5771,11 +5839,11 @@ public class UIManager : MonoBehaviour
 
     private void OnDevelopPlatformClicked()
     {
-        if (platformsListView.selectedItem == null) return;
-        var data = (PlatformDisplayData)platformsListView.selectedItem;
-        if (data == null || !data.canDevelop) return;
-        PlatformManager.Instance.DevelopPlatform(data.platform);
-        UpdatePlatformsUI();
+        // if (platformsListView.selectedItem == null) return;
+        // var data = (PlatformDisplayData)platformsListView.selectedItem;
+        // if (data == null || !data.canDevelop) return;
+        // PlatformManager.Instance.DevelopPlatform(data.platform);
+        // UpdatePlatformsUI();
     }
 
     // ---- Вспомогательный класс для отображения ----
