@@ -145,6 +145,9 @@ public partial class UIManager : MonoBehaviour
     private VisualElement upgradeFactoryContent;
     private VisualElement upgradePartsContent;
 
+    private SettingsWindowController _settingsController;
+private PlatformsWindowController _platformsController;
+
     [Header("Требования для улучшения конвейера")]
     public int conveyorEngineRequired = 2;
     public int conveyorBodyRequired = 1;
@@ -156,6 +159,13 @@ public partial class UIManager : MonoBehaviour
     public int engineerBodyRequired = 0;
     public int engineerWheelsRequired = 0;
     public int engineerElectronicsRequired = 1;
+
+    // 🆕 Фасад для WindowController'ов
+public bool IsDarkThemeInternal => isDarkTheme;
+public void ApplyThemePublic(bool isDark) => ApplyTheme(isDark);
+public void SetDifficultyFromController(Difficulty d) { SetDifficulty(d); }
+public void CloseSettingsFromController() => CloseSettingsWindow();
+public void RefreshCarListFromController() => RefreshCarList();
 
     private EconomyManager economy => CarCompanyManager.Instance.EconomyManager;
     private TechManager tech => CarCompanyManager.Instance.TechManager;
@@ -785,6 +795,13 @@ public partial class UIManager : MonoBehaviour
         closeNewsButton      = root.Q<Button>("CloseNewsButton");
         carStockLabel        = root.Q<Label>("CarStockLabel");
 
+        // 🆕 Регистрация контроллеров
+        _settingsController = new SettingsWindowController();
+        _settingsController.Bind(root, this);
+
+        _platformsController = new PlatformsWindowController();
+        _platformsController.Bind(root, this);
+
         // ---- График спроса ----
         demandGraphOverlay = root.Q<VisualElement>("DemandGraphOverlay");
         demandGraphCarDropdown = root.Q<DropdownField>("DemandGraphCarDropdown");
@@ -825,48 +842,11 @@ public partial class UIManager : MonoBehaviour
         if (newsOverlay != null)
             newsOverlay.style.display = DisplayStyle.None;
 
-        musicToggle = root.Q<Toggle>("MusicToggle");
-        if (musicToggle != null)
-        {
-            int savedMute = PlayerPrefs.GetInt("MusicMuted", 0);
-            musicToggle.value = (savedMute == 0); 
-            musicToggle.RegisterValueChangedCallback(evt =>
-            {
-                if (MusicManager.Instance != null)
-                    MusicManager.Instance.SetMute(!evt.newValue);
-            });
-        }
-
-                // Настройка переключателя темы
-        themeToggle = root.Q<Toggle>("ThemeToggle");
-        isDarkTheme = PlayerPrefs.GetInt("DarkTheme", 0) == 1; // Загружаем сохраненную тему
-        
-        if (themeToggle != null)
-        {
-            themeToggle.value = isDarkTheme;
-            themeToggle.RegisterValueChangedCallback(evt => ApplyTheme(evt.newValue));
-        }
-        
-        // Применяем тему при запуске
-        ApplyTheme(isDarkTheme);
-
-        // ==========================================
-        // 🎄 НОВОГОДНЯЯ ТЕМА
-        // ==========================================
-        newYearToggle = root.Q<Toggle>("NewYearThemeToggle");
-        if (newYearToggle != null)
-        {
-            newYearToggle.SetValueWithoutNotify(ThemeManager.IsNewYearEnabled);
-            newYearToggle.RegisterValueChangedCallback(evt => ThemeManager.SetNewYear(evt.newValue));
-            Debug.Log("[UIManager] NewYearThemeToggle привязан");
-        }
-        else
-        {
-            Debug.LogWarning("[UIManager] NewYearThemeToggle НЕ найден в UXML — добавьте тоггл в SettingsOverlay");
-        }
-
-        // Применяем новогоднюю тему (или снимаем) ко всему root
-        ThemeManager.ApplyTo(root);
+            // 🎄 Тема и настройки управляются SettingsWindowController.
+// Здесь только применяем начальное состояние.
+isDarkTheme = PlayerPrefs.GetInt("DarkTheme", 0) == 1;
+ApplyTheme(isDarkTheme);
+ThemeManager.ApplyTo(root);
 
         mainPanel = root.Q<VisualElement>("MainPanel");
         reputationLabel = root.Q<Label>("ReputationLabel");
@@ -991,6 +971,8 @@ public partial class UIManager : MonoBehaviour
         if (hamburgerButton != null)
             hamburgerButton.clicked += OpenMenuWindow;
 
+        
+
 
         carConfiguratorOverlay = root.Q<VisualElement>("CarConfiguratorOverlay");
         carConfiguratorContainer = root.Q<ScrollView>("ConfiguratorContainer");
@@ -1008,7 +990,6 @@ public partial class UIManager : MonoBehaviour
         SubscribeButton("CloseCarsButton", CloseCarsWindow);
         SubscribeButton("CloseTechButton", CloseTechWindow);
         SubscribeButton("CloseUpgradeButton", CloseUpgradeWindow);
-        SubscribeButton("CloseSettingsButton", CloseSettingsWindow);
         SubscribeButton("CloseCompetitorsButton", CloseCompetitorsWindow);
         SubscribeButton("OpenMarketingButton", OpenMarketingWindow);
         SubscribeButton("CloseMarketingButton", CloseMarketingWindow);
@@ -1075,10 +1056,6 @@ public partial class UIManager : MonoBehaviour
         }
         
         SubscribeButton("ProduceButton", ProduceSingleCar);
-
-        SubscribeButton("EasyButton", () => { SetDifficulty(Difficulty.Easy); CloseSettingsWindow(); });
-        SubscribeButton("NormalButton", () => { SetDifficulty(Difficulty.Normal); CloseSettingsWindow(); });
-        SubscribeButton("HardButton", () => { SetDifficulty(Difficulty.Hard); CloseSettingsWindow(); });
 
         SubscribeButton("WelcomeEasyButton", () => OnDifficultySelected(Difficulty.Easy));
         SubscribeButton("WelcomeNormalButton", () => OnDifficultySelected(Difficulty.Normal));
@@ -1236,45 +1213,17 @@ public partial class UIManager : MonoBehaviour
 
 
     private (float cost, float price, float profit) CalculateCurrentStats(CarBlueprint car)
-    {
-        float partCost = economy.GetPartCostForCar(car);
-        float baseCost = car.GetProductionCostWithLevel() + partCost;
+{
+    if (car == null) return (0f, 0, 0f);
 
-        float optionsCost = 0f;
-        float trimMultiplier = 1f;
+    var calculator = ServiceRegistry.Resolve<CarCostCalculator>();
+    var stats = calculator.GetStats(car);
 
-        if (car.recipe != null && car.recipe.availableTrims != null)
-        {
-            var trim = car.recipe.availableTrims.FirstOrDefault(t => t.trimName == car.selectedTrimName);
-            if (trim != null)
-            {
-                trimMultiplier = trim.priceMultiplier;
-                if (trim.availableOptions != null)
-                {
-                    foreach (var opt in trim.availableOptions)
-                    {
-                        if (car.selectedOptionNames.Contains(opt.optionName))
-                            optionsCost += opt.additionalCost;
-                    }
-                }
-            }
-        }
+    float trimMult = 1f;
+    calculator.GetOptionsCost(car, out trimMult);
 
-        float costWithOptions = (baseCost + optionsCost) * trimMultiplier;
-
-        float platformDiscount = 0f;
-        if (car.platform != null && car.platform.isDeveloped && PlatformManager.Instance != null)
-            platformDiscount = PlatformManager.Instance.GetPlatformDiscount(car);
-
-        float productionCost = costWithOptions * (1f - platformDiscount);
-
-        int modPrice = Mathf.RoundToInt(car.GetModifiedPrice(economy.TotalPriceModifier) * trimMultiplier);
-        double profitBeforeTax = modPrice - productionCost;
-        float taxRate = economy.GetTaxRate(car);
-        double finalProfit = profitBeforeTax * (1f - taxRate);
-
-        return (productionCost, modPrice, (float)finalProfit);
-    }
+    return (stats.cost, Mathf.RoundToInt(stats.price * trimMult), stats.profit);
+}
 
     // Метод открытия (вызывать по кнопке "Настроить" из карточки машины)
         public void OpenConfigurator(CarBlueprint car)

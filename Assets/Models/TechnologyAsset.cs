@@ -13,4 +13,7 @@ public class TechnologyAsset : ScriptableObject
     public CarBlueprint unlockedCar;
 
     public int availableYear = 2025; // год, с которого технология доступна без штрафа
+
+    [Header("Платформа (если технология открывает платформу)")]
+public Platform unlockedPlatform;
 }

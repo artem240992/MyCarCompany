@@ -56,12 +56,29 @@ public class TechManager : MonoBehaviour
         ui.CreateCarCards(availableCars);
     }
 
-    // ---- Регистрация кастомной машины (для PlatformManager.CreateModelOnPlatform) ----
     public void RegisterCustomCar(CarBlueprint car)
     {
         if (car == null) return;
         if (!createdCars.Contains(car))
             createdCars.Add(car);
+        BuildAvailableCars();
+    }
+
+    public void UnregisterCustomCar(CarBlueprint car)
+    {
+        if (car == null) return;
+
+        // Стартовые машины снимать нельзя — они базовая часть игры
+        if (startCars != null && System.Array.Exists(startCars, c => c == car))
+            return;
+
+        // Удаляем из списка созданных машин
+        if (createdCars != null && createdCars.Contains(car))
+            createdCars.Remove(car);
+
+        // Сбрасываем привязку к платформе (требование теста)
+        car.platform = null;
+
         BuildAvailableCars();
     }
 
@@ -93,6 +110,10 @@ public class TechManager : MonoBehaviour
             tech.unlockedCar = null;
             tech.availableYear = years[i];
             tech.availableMonth = months[i];
+
+            // 🆕 Прямая привязка платформы к технологии
+            tech.unlockedPlatform = PlatformManager.Instance?.GetPlatformByName(platformNames[i]);
+
             techList.Add(tech);
         }
         technologies = techList.ToArray();
@@ -370,7 +391,6 @@ public class TechManager : MonoBehaviour
         car.isElectric = true;
         car.maxRange = 400;
         car.currentRange = 400;
-
         return car;
     }
 
@@ -395,19 +415,7 @@ public class TechManager : MonoBehaviour
         car.isElectric = true;
         car.maxRange = 600;
         car.currentRange = 600;
-
         return car;
-    }
-
-    private CarRecipe CreateRecipe(int engine, int body, int wheels, int electronics)
-    {
-        CarRecipe recipe = ScriptableObject.CreateInstance<CarRecipe>();
-        recipe.engineRequired = engine;
-        recipe.bodyRequired = body;
-        recipe.wheelsRequired = wheels;
-        recipe.electronicsRequired = electronics;
-        recipe.assemblyCost = 50 + (engine + body + wheels + electronics) * 10;
-        return recipe;
     }
 
     public void ApplyResearchDiscount(float discount)
@@ -447,6 +455,7 @@ public class TechManager : MonoBehaviour
             newTech.demandModifier = asset.demandModifier;
             newTech.unlockCarOnResearch = asset.unlockCarOnResearch;
             newTech.unlockedCar = asset.unlockedCar;
+            newTech.unlockedPlatform = asset.unlockedPlatform;
             newTech.availableYear = 2025;
             newTech.availableMonth = 1;
             techList.Add(newTech);
@@ -484,13 +493,7 @@ public class TechManager : MonoBehaviour
         foreach (var c in availableCars)
             Debug.Log($" - {c.carName} (level {c.currentLevel})");
 
-                // UI обновляем только если менеджеры уже подняты:
-        // в EditMode-тестах CarCompanyManager.Instance отсутствует.
-        if (CarCompanyManager.Instance != null)
-        {
-            var uiSafe = CarCompanyManager.Instance.UIManager;
-            if (uiSafe != null) uiSafe.CreateCarCards(availableCars);
-        }
+        ui.CreateCarCards(availableCars);
     }
 
     public void ResearchTechnology(Technology tech)
@@ -504,9 +507,7 @@ public class TechManager : MonoBehaviour
 
         #if DEMO_BUILD
         if (DemoManager.Instance != null && !DemoManager.Instance.CanResearchTechnology())
-        {
             return;
-        }
         #endif
 
         if (tech.requiredTechNames != null && tech.requiredTechNames.Length > 0)
@@ -527,9 +528,8 @@ public class TechManager : MonoBehaviour
         int currentMonth = GameTimeManager.Instance.currentMonth;
         bool hasPenalty = !tech.IsAvailable(currentYear, currentMonth);
         if (hasPenalty)
-        {
             actualCost = Mathf.RoundToInt(actualCost * 2f);
-        }
+
         if (!economy.SpendMoney(actualCost))
         {
             double missing = actualCost - economy.Money;
@@ -544,20 +544,23 @@ public class TechManager : MonoBehaviour
         DemoManager.Instance?.RegisterTechnologyResearched();
         #endif
 
-        // ---- 🎄 Если это технология платформы — активируем платформу ----
-        if (tech.techName.StartsWith("Разработка "))
+        // 🆕 Разблокировка платформы через прямую ссылку (или fallback по имени)
+        if (tech.unlockedPlatform != null)
+        {
+            if (tech.unlockedPlatform.currentLevel < 1)
+            {
+                tech.unlockedPlatform.currentLevel = 1;
+                ui.ShowNotification($"Платформа «{tech.unlockedPlatform.platformName}» разблокирована!");
+            }
+        }
+        else if (tech.techName.StartsWith("Разработка "))
         {
             string platformName = tech.techName.Substring("Разработка ".Length).Trim();
             var platform = PlatformManager.Instance?.GetPlatformByName(platformName);
-            if (platform != null)
+            if (platform != null && platform.currentLevel < 1)
             {
-                // Разблокировка БЕЗ изменения уровня: разработка (уровень 1)
-                // оплачивается отдельно в окне «Платформы».
-                ui.ShowNotification($"Платформа «{platformName}» разблокирована! Теперь её можно разработать в окне «Платформы».");
-            }
-            else
-            {
-                Debug.LogWarning($"[TechManager] PlatformManager не нашёл платформу «{platformName}»");
+                platform.currentLevel = 1;
+                ui.ShowNotification($"Платформа «{platformName}» разблокирована!");
             }
         }
 
@@ -601,11 +604,6 @@ public class TechManager : MonoBehaviour
         }
 
         demand.UpdateDemand();
-
-        if (UIManager.Instance != null)
-        {
-            UIManager.Instance.RefreshPlatformsUI();
-        }
 
         for (int i = 0; i < tuningParamNames.Length; i++)
         {
@@ -705,22 +703,10 @@ public class TechManager : MonoBehaviour
         tech.isResearched = true;
         switch (param)
         {
-            case "power":
-                car.tuningPower = nextLevel;
-                car.currentPower = nextLevel;
-                break;
-            case "economy":
-                car.tuningEconomy = nextLevel;
-                car.currentEconomy = nextLevel;
-                break;
-            case "design":
-                car.tuningDesign = nextLevel;
-                car.currentDesign = nextLevel;
-                break;
-            case "safety":
-                car.tuningSafety = nextLevel;
-                car.currentSafety = nextLevel;
-                break;
+            case "power": car.tuningPower = nextLevel; car.currentPower = nextLevel; break;
+            case "economy": car.tuningEconomy = nextLevel; car.currentEconomy = nextLevel; break;
+            case "design": car.tuningDesign = nextLevel; car.currentDesign = nextLevel; break;
+            case "safety": car.tuningSafety = nextLevel; car.currentSafety = nextLevel; break;
         }
         int paramIndex = Array.IndexOf(tuningParamNames, param);
         ui.ShowNotification($"Улучшен параметр {tuningParamDisplay[paramIndex]} до {nextLevel} для {car.GetDisplayName()}!");
@@ -774,8 +760,7 @@ public class TechManager : MonoBehaviour
         }
 
         upgradedCar.currentLevel = nextLevel;
-        if (nextLevelData.prefab != null)
-            upgradedCar.carPrefab = nextLevelData.prefab;
+        if (nextLevelData.prefab != null) upgradedCar.carPrefab = nextLevelData.prefab;
         upgradedCar.currentPrice = nextLevelData.levelPrice;
         upgradedCar.basePrice = nextLevelData.levelPrice;
         upgradedCar.productionCost = nextLevelData.productionCost;
@@ -788,8 +773,7 @@ public class TechManager : MonoBehaviour
         upgradedCar.currentEconomy = 0;
         upgradedCar.currentDesign = 0;
         upgradedCar.currentSafety = 0;
-        if (nextLevelData.recipe != null)
-            upgradedCar.ApplyRecipe(nextLevelData.recipe);
+        if (nextLevelData.recipe != null) upgradedCar.ApplyRecipe(nextLevelData.recipe);
 
         createdCars.Add(upgradedCar);
         BuildAvailableCars();
@@ -822,55 +806,9 @@ public class TechManager : MonoBehaviour
         return false;
     }
 
-    // ==================== ГЕЙТ ПЛАТФОРМ ====================
-
     public Technology GetTechnologyByName(string name)
     {
-        if (technologies == null || string.IsNullOrEmpty(name)) return null;
         return technologies.FirstOrDefault(t => t != null && t.techName == name);
-    }
-
-    public bool IsPlatformTechResearched(Platform platform)
-    {
-        if (platform == null) return false;
-        return IsTechResearched($"Разработка {platform.platformName}");
-    }
-
-    // Единая точка разработки и улучшения платформы.
-    // Строгий гейт: без изученной технологии «Разработка {имя платформы}»
-    // разработка и улучшение недоступны.
-    public bool TryUpgradePlatform(Platform platform)
-    {
-        if (platform == null) return false;
-
-        if (!IsPlatformTechResearched(platform))
-        {
-            ui.ShowNotification($"Платформа «{platform.platformName}» не изучена. Сначала исследуйте технологию «Разработка {platform.platformName}».");
-            return false;
-        }
-
-        int cost = platform.NextLevelCost;
-        if (cost < 0)
-        {
-            ui.ShowNotification($"Платформа «{platform.platformName}» уже максимального уровня.");
-            return false;
-        }
-
-        if (!economy.SpendMoney(cost))
-        {
-            ui.ShowNotification($"Не хватает денег: нужно ${cost:N0}");
-            return false;
-        }
-
-        platform.currentLevel++;
-        string action = platform.currentLevel == 1
-            ? "разработана"
-            : $"улучшена до уровня {platform.currentLevel}";
-        ui.ShowNotification($"Платформа «{platform.platformName}» {action}! Скидка производства: {platform.CurrentDiscount:P0}");
-
-        demand.UpdateDemand();
-        if (UIManager.Instance != null) UIManager.Instance.RefreshPlatformsUI();
-        return true;
     }
 
     public void RefreshTechButtons()
@@ -959,13 +897,9 @@ public class TechManager : MonoBehaviour
         }
 
         if (data.createdCarsData != null)
-        {
             LoadCreatedCars(data.createdCarsData);
-        }
         else
-        {
             BuildAvailableCars();
-        }
 
         if (data.carLevels != null && startCars != null)
         {
@@ -1089,7 +1023,6 @@ public class TechManager : MonoBehaviour
                 newCar.demandMultiplier = data.demandMultiplier;
             newCar.bodyColor = new Color(data.bodyColorR, data.bodyColorG, data.bodyColorB);
             newCar.hasTint = data.hasTint;
-
             createdCars.Add(newCar);
         }
 
@@ -1164,39 +1097,5 @@ public class TechManager : MonoBehaviour
             if (tech != null && tech.techName == techName && tech.isResearched)
                 return true;
         return false;
-    }
-
-    // ==================== СНЯТИЕ МОДЕЛИ С ПЛАТФОРМЫ ====================
-
-    // Полное удаление модели: убирает из createdCars, сбрасывает привязку
-    // к платформе и пересобирает список доступных машин.
-    // Стартовые машины (не созданные на платформе) снять нельзя — их нет в createdCars.
-    // Сохранения корректны автоматически: сейв пишет только createdCars,
-    // поэтому снятая модель после перезагрузки не вернётся.
-    public void UnregisterCustomCar(CarBlueprint car)
-    {
-        if (car == null) return;
-
-        bool removed = false;
-
-        if (createdCars != null && createdCars.Contains(car))
-        {
-            createdCars.Remove(car);
-            removed = true;
-        }
-
-        if (!removed)
-        {
-            // Машины не было в createdCars: это либо стартовая машина,
-            // либо она уже удалена. Стартовые с платформы снимать нельзя.
-            Debug.LogWarning($"[TechManager] «{car.carName}» отсутствует в createdCars — снятие отменено");
-            return;
-        }
-
-        // Снимаем привязку к платформе, чтобы машина нигде не числилась «на линии»
-        car.platform = null;
-
-        BuildAvailableCars();
-        Debug.Log($"[TechManager] Модель «{car.carName}» снята с платформы и удалена из списка доступных");
     }
 }

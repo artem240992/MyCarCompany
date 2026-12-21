@@ -27,4 +27,7 @@ public class Technology
 
     [Tooltip("Множитель спроса (например, 1.05 = +5%)")]
     public float demandModifier = 1f;
+
+    [Header("Платформа (если технология открывает платформу)")]
+    public Platform unlockedPlatform;
 }

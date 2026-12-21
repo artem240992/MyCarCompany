@@ -70,27 +70,9 @@ public class CarBlueprint : ScriptableObject
         1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f
     };
 
-    // ------------------------------------------------------------
-
     public string GetDisplayName()
     {
         return currentLevel > 0 ? $"{carName} v{currentLevel + 1}" : carName;
-    }
-
-    // ==== НОВОЕ: единая точка расчёта скидки платформы (уровень + масштаб) ====
-    /// <summary>
-    /// Общая скидка платформы для этой машины: скидка уровня + экономия масштаба.
-    /// Используется UI и производством, чтобы цифры нигде не расходились.
-    /// </summary>
-    public float GetPlatformDiscount()
-    {
-        if (platform == null || !platform.isDeveloped) return 0f;
-
-        if (PlatformManager.Instance != null)
-            return PlatformManager.Instance.GetTotalProductionDiscount(this);
-
-        // Резервный расчёт, если PlatformManager ещё не создан
-        return Mathf.Clamp01(platform.CurrentDiscount + platform.ScaleDiscount);
     }
 
     public CarBlueprint Clone()
@@ -101,10 +83,20 @@ public class CarBlueprint : ScriptableObject
         newCar.carPrefab = this.carPrefab;
         newCar.transmissionType = this.transmissionType;
         newCar.carType = this.carType;
+        newCar.platform = this.platform;
         newCar.demandHistory = new List<float>(this.demandHistory);
+
+        // 🆕 Копируем сезонные множители (раньше терялись)
+        if (this.seasonalDemandMultipliers != null)
+            newCar.seasonalDemandMultipliers = (float[])this.seasonalDemandMultipliers.Clone();
+        else
+        {
+            newCar.seasonalDemandMultipliers = new float[12];
+            for (int i = 0; i < 12; i++) newCar.seasonalDemandMultipliers[i] = 1f;
+        }
+
         newCar.basePrice = this.basePrice;
         newCar.productionCost = this.productionCost;
-        newCar.platform = this.platform;
         newCar.currentPrice = this.currentPrice;
         newCar.currentLevel = this.currentLevel;
         newCar.tuningPower = this.tuningPower;
@@ -148,7 +140,6 @@ public class CarBlueprint : ScriptableObject
                 {
                     LevelData original = this.levels[i];
                     LevelData copy = new LevelData();
-
                     copy.prefab = original.prefab;
                     copy.levelPrice = original.levelPrice;
                     copy.productionCost = original.productionCost;
@@ -163,7 +154,6 @@ public class CarBlueprint : ScriptableObject
                         copy.recipe = ScriptableObject.CreateInstance<CarRecipe>();
                         CopyRecipe(original.recipe, copy.recipe);
                     }
-
                     newCar.levels[i] = copy;
                 }
             }
@@ -190,9 +180,7 @@ public class CarBlueprint : ScriptableObject
         target.batteryPrice = source.batteryPrice;
 
         if (source.seasonalCostMultipliers != null)
-        {
             target.seasonalCostMultipliers = (float[])source.seasonalCostMultipliers.Clone();
-        }
         else
         {
             target.seasonalCostMultipliers = new float[12];
@@ -218,14 +206,8 @@ public class CarBlueprint : ScriptableObject
         recipe.batteryPrice = newRecipe.batteryPrice;
 
         if (newRecipe.seasonalCostMultipliers != null)
-        {
             recipe.seasonalCostMultipliers = (float[])newRecipe.seasonalCostMultipliers.Clone();
-        }
     }
-
-    // ------------------------------------------------------------
-    // РАСЧЁТНЫЕ МЕТОДЫ
-    // ------------------------------------------------------------
 
     public float GetTuningPriceModifier()
     {
@@ -254,15 +236,19 @@ public class CarBlueprint : ScriptableObject
     }
 
     /// <summary>
-    /// Себестоимость с учётом уровня, скидки платформы и модельного ряда.
+    /// Себестоимость с учётом уровня и скидки платформы.
+    /// Делегирует расчёт в CarCostCalculator (единый источник правды).
     /// </summary>
     public int GetProductionCostWithLevel()
     {
+        if (ServiceRegistry.TryResolve<CarCostCalculator>(out var calc))
+            return Mathf.RoundToInt(calc.GetBaseCost(this) * (1f - calc.GetPlatformDiscount(this)));
+
+        // Fallback, если сервис ещё не зарегистрирован
         float baseCost = (levels != null && currentLevel > 0 && currentLevel - 1 < levels.Length && levels[currentLevel - 1] != null)
             ? levels[currentLevel - 1].productionCost
             : productionCost;
-
-        float discount = GetPlatformDiscount();
+        float discount = PlatformManager.Instance?.GetTotalProductionDiscount(this) ?? 0f;
         return Mathf.RoundToInt(baseCost * (1f + currentLevel * 0.1f) * (1f - discount));
     }
 
@@ -271,10 +257,10 @@ public class CarBlueprint : ScriptableObject
         int baseForPrice = (currentPrice != 0) ? currentPrice : basePrice;
         float tuningPrice = baseForPrice * GetTuningPriceModifier();
         float finalPrice = tuningPrice * priceModifier * GetDemandPriceModifier();
-        if (isElectric && CarCompanyManager.Instance.EconomyManager.IsEvSubsidyActive)
-        {
+
+        if (isElectric && CarCompanyManager.Instance != null && CarCompanyManager.Instance.EconomyManager.IsEvSubsidyActive)
             finalPrice *= 1.15f;
-        }
+
         return Mathf.RoundToInt(finalPrice);
     }
 
@@ -284,11 +270,6 @@ public class CarBlueprint : ScriptableObject
         float price = GetModifiedPrice(priceModifier);
         float priceFactor = (basePrice + 50f) / (price + 50f);
         float rating = quality * priceFactor * 0.8f;
-
-        // ==== ПЛАТФОРМА: бонус надёжности ====
-        if (platform != null && platform.isDeveloped && platform.bonusType == PlatformBonusType.Reliability)
-            rating *= 1f + Mathf.Clamp(platform.bonusValue, 0f, 0.5f);
-
         return Mathf.Clamp(rating, 1f, 10f);
     }
 
@@ -334,9 +315,6 @@ public class CarBlueprint : ScriptableObject
     }
 }
 
-// ------------------------------------------------------------
-// КЛАСС LevelData
-// ------------------------------------------------------------
 [System.Serializable]
 public class LevelData
 {
@@ -358,9 +336,6 @@ public class LevelData
     public int tuningSafety = 0;
 }
 
-// ------------------------------------------------------------
-// СТРУКТУРА DemandRange
-// ------------------------------------------------------------
 [System.Serializable]
 public struct DemandRange
 {
