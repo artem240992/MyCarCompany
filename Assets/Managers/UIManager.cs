@@ -735,6 +735,12 @@ public void RefreshCarListFromController() => RefreshCarList();
         return months[month - 1];
     }
 
+    public void ApplyLegacyUI(bool enabled)
+{
+    if (root == null) return;
+    root.EnableInClassList("legacy-ui", enabled);
+}
+
         public void Initialize(UIDocument document)
     {
         if (document == null) { Debug.LogError("[UIManager] UIDocument == null"); return; }
@@ -849,6 +855,25 @@ public void RefreshCarListFromController() => RefreshCarList();
 // Здесь только применяем начальное состояние.
 isDarkTheme = PlayerPrefs.GetInt("DarkTheme", 0) == 1;
 ApplyTheme(isDarkTheme);
+
+// 🆕 Классический интерфейс
+var legacyToggle = root.Q<Toggle>("LegacyUIToggle");
+if (legacyToggle != null)
+{
+    bool legacyEnabled = PlayerPrefs.GetInt("LegacyUI", 0) == 1;
+    legacyToggle.SetValueWithoutNotify(legacyEnabled);
+    legacyToggle.RegisterValueChangedCallback(evt =>
+    {
+        PlayerPrefs.SetInt("LegacyUI", evt.newValue ? 1 : 0);
+        PlayerPrefs.Save();
+        ApplyLegacyUI(evt.newValue);
+        Debug.Log($"[UIManager] Legacy UI: {evt.newValue}");
+    });
+
+    // Применяем сохранённое состояние при старте
+    ApplyLegacyUI(legacyEnabled);
+}
+
 ThemeManager.ApplyTo(root);
 
         mainPanel = root.Q<VisualElement>("MainPanel");
@@ -1719,6 +1744,10 @@ ThemeManager.ApplyTo(root);
 
         if (root == null) return;
 
+        // 🆕 Тема-класс для CSS-переменных в USS (DesignSystem.uss)
+        root.EnableInClassList("theme-dark", isDark);
+        root.EnableInClassList("theme-light", !isDark);
+
         Color windowBg = isDark ? new Color(0.15f, 0.15f, 0.15f) : new Color(0.94f, 0.94f, 0.94f);
         Color panelBg = isDark ? new Color(0.22f, 0.22f, 0.22f) : new Color(0.88f, 0.88f, 0.88f);
         Color fieldBg = isDark ? new Color(0.25f, 0.25f, 0.25f) : new Color(1f, 1f, 1f);
@@ -1765,6 +1794,21 @@ ThemeManager.ApplyTo(root);
         // 5. Обновляем сгенерированные карточки машин
         if (carCards != null && carCards.Count > 0)
             RefreshCarList(); 
+
+        // 🆕 Видимость водяного знака компании и логотипа
+    var companyName = root.Q<Label>("CompanyNameLabel");
+    if (companyName != null)
+    {
+        companyName.style.color = isDark
+            ? new Color(0.75f, 0.82f, 0.95f, 1f)   // светлый на тёмном
+            : new Color(0.15f, 0.15f, 0.15f, 1f);  // тёмный на светлом
+    }
+
+    var brandContainer = root.Q<VisualElement>("BackgroundBrandContainer");
+    if (brandContainer != null)
+    {
+        brandContainer.style.opacity = 0.2f;  // было 0.12 — стало заметнее
+    }    
     }
 
     // Вспомогательный метод для правильной покраски полей

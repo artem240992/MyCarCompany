@@ -269,6 +269,8 @@
             <ui:Toggle name="MusicToggle" label="Включить музыку" style="color: black; -unity-font-style: bold; font-size: 16px; margin-bottom: 8px;" tooltip="Включить/выключить фоновую музыку"/>
             <ui:Toggle name="ThemeToggle" label="Темная тема" style="color: black; -unity-font-style: bold; font-size: 16px; margin-bottom: 8px;" tooltip="Переключить темную/светлую тему"/>
             <ui:Toggle name="NewYearThemeToggle" label="🎄 Новогоднее оформление" style="color: black; -unity-font-style: bold; font-size: 16px;" tooltip="Включить новогоднюю тему оформления"/>
+            <!-- 🆕 НОВЫЙ ТОГГЛ -->
+            <ui:Toggle name="LegacyUIToggle" label="Классический интерфейс" style="color: black; -unity-font-style: bold; font-size: 16px;" tooltip="Вернуться к старому дизайну интерфейса"/>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:VisualElement>
