@@ -46,11 +46,10 @@ public class CarCompanyManager : MonoBehaviour
     public PartsProductionManager PartsProductionManager { get; private set; }
     public MarketingManager MarketingManager { get; private set; }
 
-    // ===== НОВЫЕ МЕНЕДЖЕРЫ (релиз 1.13.0) =====
+    // ===== НОВЫЕ МЕНЕДЖЕРЫ =====
     public LoanManager LoanManager { get; private set; }
     public InvestmentManager InvestmentManager { get; private set; }
 
-    // ---- НОВЫЕ МЕНЕДЖЕРЫ ДЛЯ РЕЛИЗА 1.14.0 ----
     public InternationalManager InternationalManager { get; private set; }
     public IPManager IPManager { get; private set; }
     public ContractManager ContractManager { get; private set; }
@@ -67,6 +66,7 @@ public class CarCompanyManager : MonoBehaviour
             var pmGo = new GameObject("PlatformManager");
             pmGo.AddComponent<PlatformManager>();
         }
+
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
@@ -88,7 +88,6 @@ public class CarCompanyManager : MonoBehaviour
         TechManager = GetComponent<TechManager>() ?? gameObject.AddComponent<TechManager>();
         CompetitorManager = GetComponent<CompetitorManager>() ?? gameObject.AddComponent<CompetitorManager>();
         CustomerManager = GetComponent<CustomerManager>() ?? gameObject.AddComponent<CustomerManager>();
-        // В Awake() у CarCompanyManager:
         ChargingManager = GetComponent<ChargingManager>() ?? gameObject.AddComponent<ChargingManager>();
         DemandManager = GetComponent<DemandManager>() ?? gameObject.AddComponent<DemandManager>();
         SaveLoadManager = GetComponent<SaveLoadManager>() ?? gameObject.AddComponent<SaveLoadManager>();
@@ -114,6 +113,50 @@ public class CarCompanyManager : MonoBehaviour
         if (DemoManager.Instance == null)
             gameObject.AddComponent<DemoManager>();
         #endif
+
+        // 🆕 Регистрация сервисов — ДО Start(), чтобы TechManager.Initialize() видел их
+        RegisterServices();
+    }
+
+    /// <summary>
+    /// Регистрирует все менеджеры в ServiceRegistry.
+    /// Вызывается в конце Awake — до того, как Start() запустит TechManager.Initialize().
+    /// </summary>
+    private void RegisterServices()
+    {
+        ServiceRegistry.Clear();
+
+        // Менеджеры-поля (не синглтоны)
+        if (EconomyManager != null)          ServiceRegistry.Register(EconomyManager);
+        if (TechManager != null)             ServiceRegistry.Register(TechManager);
+        if (DemandManager != null)           ServiceRegistry.Register(DemandManager);
+        if (CompetitorManager != null)       ServiceRegistry.Register(CompetitorManager);
+        if (ProductionManager != null)       ServiceRegistry.Register(ProductionManager);
+        if (UIManager != null)               ServiceRegistry.Register(UIManager);
+        if (SaveLoadManager != null)         ServiceRegistry.Register(SaveLoadManager);
+        if (DifficultyManager != null)       ServiceRegistry.Register(DifficultyManager);
+        if (ActionLogManager != null)        ServiceRegistry.Register(ActionLogManager);
+        if (AchievementManager != null)      ServiceRegistry.Register(AchievementManager);
+        if (CustomerManager != null)         ServiceRegistry.Register(CustomerManager);
+        if (ChargingManager != null)         ServiceRegistry.Register(ChargingManager);
+        if (WarehouseManager != null)        ServiceRegistry.Register(WarehouseManager);
+        if (PartsMarketManager != null)      ServiceRegistry.Register(PartsMarketManager);
+        if (PartsProductionManager != null)  ServiceRegistry.Register(PartsProductionManager);
+        if (MarketingManager != null)        ServiceRegistry.Register(MarketingManager);
+        if (LoanManager != null)             ServiceRegistry.Register(LoanManager);
+        if (InvestmentManager != null)       ServiceRegistry.Register(InvestmentManager);
+        if (InternationalManager != null)    ServiceRegistry.Register(InternationalManager);
+        if (IPManager != null)               ServiceRegistry.Register(IPManager);
+        if (ContractManager != null)         ServiceRegistry.Register(ContractManager);
+
+        // Синглтоны
+        if (PlatformManager.Instance != null) ServiceRegistry.Register(PlatformManager.Instance);
+
+        // 🆕 Калькулятор себестоимости — после того как EconomyManager уже зарегистрирован
+        if (EconomyManager != null)
+            ServiceRegistry.Register(new CarCostCalculator(EconomyManager));
+
+        Debug.Log("[CarCompanyManager] Сервисы зарегистрированы в ServiceRegistry");
     }
 
     private void Start()
@@ -154,7 +197,7 @@ public class CarCompanyManager : MonoBehaviour
         if (TutorialManager.Instance == null)
             Debug.LogError("TutorialManager не создан!");
 
-                // ---------- Решение: новая игра или продолжение ----------
+        // ---------- Решение: новая игра или продолжение ----------
         bool newGameRequested = PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1;
         bool loadRequested = PlayerPrefs.GetInt(MainMenuController.LoadSaveFlag, 0) == 1;
 
@@ -163,12 +206,10 @@ public class CarCompanyManager : MonoBehaviour
             PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
             PlayerPrefs.Save();
             Debug.Log("[Main] Запрошена новая игра — полный сброс состояния");
-            SaveLoadManager.NewGame(); // полный сброс: экономика, контракты, конкуренты, время, туториал, платформы
+            SaveLoadManager.NewGame();
         }
         else if (SaveLoadManager.HasSaveFile())
         {
-            // Сейв есть: грузим его, если пришли из «Продолжить»,
-            // либо по старому поведению — при запуске сразу из игровой сцены.
             SaveLoadManager.LoadGame();
             UIManager.CloseWelcomeScreen();
         }
@@ -178,7 +219,6 @@ public class CarCompanyManager : MonoBehaviour
                 PlayerPrefs.DeleteKey("TutorialCompleted");
             UIManager.ShowWelcomeScreen();
         }
-
 
         StartCoroutine(EconomyManager.PassiveIncomeLoop());
         CompetitorManager.StartCompetitorAI();
@@ -199,7 +239,6 @@ public class CarCompanyManager : MonoBehaviour
 
     // ============================================================
     // ==== ПЛАТФОРМЫ: регистрация новой модели (единая точка входа) ====
-    // Вызывается из конструктора моделей (UIManager_ModelBuilder).
     // ============================================================
     public void RegisterNewModel(CarBlueprint newModel)
     {
@@ -238,6 +277,6 @@ public class CarCompanyManager : MonoBehaviour
 
     private void OnApplicationQuit()
     {
-        SaveLoadManager.SaveGame();
+        SaveLoadManager?.SaveGame();
     }
 }

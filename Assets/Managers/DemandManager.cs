@@ -7,10 +7,10 @@ public class DemandManager : MonoBehaviour
 {
     public float DemandUpdateInterval = 5f;
 
-    private EconomyManager economy => CarCompanyManager.Instance.EconomyManager;
-    private TechManager tech => CarCompanyManager.Instance.TechManager;
-    private CompetitorManager competitor => CarCompanyManager.Instance.CompetitorManager;
-    private UIManager ui => CarCompanyManager.Instance.UIManager;
+    private EconomyManager economy => CarCompanyManager.Instance?.EconomyManager;
+    private TechManager tech => CarCompanyManager.Instance?.TechManager;
+    private CompetitorManager competitor => CarCompanyManager.Instance?.CompetitorManager;
+    private UIManager ui => CarCompanyManager.Instance?.UIManager;
 
     // ---- Штрафы от конкурентов (временные) ----
     [System.NonSerialized]
@@ -28,19 +28,29 @@ public class DemandManager : MonoBehaviour
 
     // ---- Последний рассчитанный спрос по каждой машине ----
     // Источник истины для истории: заполняется в UpdateDemand,
-    // не зависит от того, какое поле читает CarBlueprint.CurrentDemandMultiplier
+    // уже включает ВСЕ множители (сезонность, зимний, интерьер, новости и т.д.).
     private Dictionary<CarBlueprint, float> lastComputedDemand = new Dictionary<CarBlueprint, float>();
 
-    public void Initialize() { }
+    public void Initialize()
+    {
+        // Чистим кэш при повторной инициализации (например, после NewGame)
+        lastComputedDemand.Clear();
+        demandPenalties.Clear();
+        penaltyCoroutines.Clear();
+        temporaryBoost = 1f;
+        interactiveNewsMultiplier = 1f;
+    }
 
     public void ApplyDemandPenalty(string carName, float penalty, float duration)
     {
         if (string.IsNullOrEmpty(carName)) return;
         if (penaltyCoroutines.ContainsKey(carName) && penaltyCoroutines[carName] != null)
-            CarCompanyManager.Instance.StopCoroutine(penaltyCoroutines[carName]);
+            CarCompanyManager.Instance?.StopCoroutine(penaltyCoroutines[carName]);
 
         demandPenalties[carName] = penalty;
-        penaltyCoroutines[carName] = CarCompanyManager.Instance.StartCoroutine(ClearPenaltyAfter(carName, duration));
+        var mgr = CarCompanyManager.Instance;
+        if (mgr != null)
+            penaltyCoroutines[carName] = mgr.StartCoroutine(ClearPenaltyAfter(carName, duration));
         UpdateDemand();
     }
 
@@ -60,9 +70,10 @@ public class DemandManager : MonoBehaviour
 
     public void ResetPenalties()
     {
+        var mgr = CarCompanyManager.Instance;
         foreach (var coroutine in penaltyCoroutines.Values)
-            if (coroutine != null)
-                CarCompanyManager.Instance.StopCoroutine(coroutine);
+            if (coroutine != null && mgr != null)
+                mgr.StopCoroutine(coroutine);
         demandPenalties.Clear();
         penaltyCoroutines.Clear();
     }
@@ -87,7 +98,12 @@ public class DemandManager : MonoBehaviour
 
         float reputationModifier = Mathf.Clamp(1f + (economy.Reputation - 50) / 100f, 0.5f, 1.5f);
         float avgPrice = CalculateAverageMarketPrice(allCars);
-        float difficultyModifier = CarCompanyManager.Instance.DifficultyManager.CurrentDemandModifier;
+
+        // 🛡 Защита от null DifficultyManager
+        var difficultyManager = CarCompanyManager.Instance?.DifficultyManager;
+        float difficultyModifier = difficultyManager != null
+            ? difficultyManager.CurrentDemandModifier
+            : 1f;
 
         // 🎄 Общая сезонность (sin-волна по месяцам)
         float seasonalModifier = economy.GetSeasonalDemandModifier();
@@ -118,8 +134,14 @@ public class DemandManager : MonoBehaviour
             float boost = temporaryBoost;
             float levelBonus = 1f + car.currentLevel * demandBonusPerLevel;
 
-            // 🎄 Зимний модификатор по типу машины (внедорож/спорт/груз) + бонус платформы
+            // 🎄 Зимний модификатор по типу машины + бонус платформы
             float winterMultiplier = GetWinterSeasonalMultiplier(car);
+
+            // 🚗 Интерьер: бонус к спросу от опций салона
+            float interiorBonus = car.interiorConfig != null
+                ? car.interiorConfig.GetDemandBonus()
+                : 0f;
+            float interiorMultiplier = 1f + interiorBonus;
 
             float finalDemand = baseDemand
                 * interactiveNewsMultiplier
@@ -135,7 +157,8 @@ public class DemandManager : MonoBehaviour
                 * levelBonus
                 * difficultyModifier
                 * seasonalModifier
-                * winterMultiplier;
+                * winterMultiplier
+                * interiorMultiplier;
 
             finalDemand = Mathf.Clamp(finalDemand, 0.3f, 2.5f);
 
@@ -168,7 +191,12 @@ public class DemandManager : MonoBehaviour
 
         bool newsActive = NewsManager.Instance != null && NewsManager.Instance.IsNewsActive;
         float importance = newsActive ? NewsManager.Instance.CurrentImportance : 0f;
-        DifficultyManager.DifficultyLevel difficulty = CarCompanyManager.Instance.DifficultyManager.CurrentDifficulty;
+
+        // 🛡 Защита от null DifficultyManager
+        var difficultyManager = CarCompanyManager.Instance?.DifficultyManager;
+        DifficultyManager.DifficultyLevel difficulty = difficultyManager != null
+            ? difficultyManager.CurrentDifficulty
+            : DifficultyManager.DifficultyLevel.Normal;
         int diffIndex = (int)difficulty;
 
         foreach (var car in allCars)
@@ -251,12 +279,16 @@ public class DemandManager : MonoBehaviour
     private float CalculateAverageMarketPrice(List<CarBlueprint> cars)
     {
         if (cars == null || cars.Count == 0) return 100f;
+
+        // 🛡 Защита от null economy
+        float priceMod = economy?.TotalPriceModifier ?? 1f;
+
         float sum = 0f;
         int count = 0;
         foreach (var car in cars)
         {
             if (car == null) continue;
-            sum += car.GetModifiedPrice(economy.TotalPriceModifier);
+            sum += car.GetModifiedPrice(priceMod);
             count++;
         }
         return count > 0 ? sum / count : 100f;
@@ -276,7 +308,11 @@ public class DemandManager : MonoBehaviour
     private float CalculatePriceFactor(CarBlueprint car, float avgPrice)
     {
         if (car == null || avgPrice <= 0) return 1f;
-        float carPrice = car.GetModifiedPrice(economy.TotalPriceModifier);
+
+        // 🛡 Защита от null economy
+        float priceMod = economy?.TotalPriceModifier ?? 1f;
+
+        float carPrice = car.GetModifiedPrice(priceMod);
         float ratio = carPrice / avgPrice;
         float factor = 1f / Mathf.Lerp(0.5f, 1.5f, ratio);
         return Mathf.Clamp(factor, 0.5f, 1.5f);
@@ -329,9 +365,11 @@ public class DemandManager : MonoBehaviour
         {
             if (car == null) continue;
 
-            // Берём спрос из последнего расчёта UpdateDemand, а не из свойства
-            // CarBlueprint.CurrentDemandMultiplier: оно может читать «прилипшее»
-            // поле ассета и выдавать мусор вроде 15.39
+            // Берём спрос из последнего расчёта UpdateDemand.
+            // Он уже включает ВСЕ множители: сезонность, зимний, интерьер,
+            // новости, репутацию, тюнинг, платформу и т.д.
+            // ❗ Повторно применять зимний множитель НЕ нужно — это давало
+            // двойное умножение и «мусор» в истории.
             if (!lastComputedDemand.TryGetValue(car, out float currentDemand))
                 continue; // спрос ещё не рассчитан — историю не пишем
 
@@ -341,8 +379,6 @@ public class DemandManager : MonoBehaviour
                 Debug.LogWarning($"[Demand] {car.carName}: некорректный спрос {currentDemand}, пропускаем");
                 continue;
             }
-
-            currentDemand = ApplyWinterDemandModifier(car, currentDemand);
 
             if (car.demandHistory == null) car.demandHistory = new List<float>();
             car.demandHistory.Add(currentDemand);

@@ -304,8 +304,13 @@ public class EconomyManager : MonoBehaviour
 
     public int GetProductionCostWithLevel(CarBlueprint car)
     {
-        if (car == null || car.recipe == null) return 50;
-        int baseCost = car.recipe.assemblyCost + car.currentLevel * 20;
+        if (car == null) return 50;
+
+        // Базо-стоимость: из уровня (если есть) или из productionCost
+        float baseCost = (car.levels != null && car.currentLevel > 0 && car.currentLevel - 1 < car.levels.Length && car.levels[car.currentLevel - 1] != null)
+            ? car.levels[car.currentLevel - 1].productionCost
+            : car.productionCost;
+
         float finalCost = baseCost * (1f - productionDiscount);
         return Mathf.RoundToInt(finalCost);
     }

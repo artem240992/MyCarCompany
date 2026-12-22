@@ -10,9 +10,9 @@ public class TechManager : MonoBehaviour
     private CarBlueprint[] startCars;
     private List<CarBlueprint> createdCars = new List<CarBlueprint>();
 
-    private EconomyManager economy => CarCompanyManager.Instance.EconomyManager;
-    private UIManager ui => CarCompanyManager.Instance.UIManager;
-    private DemandManager demand => CarCompanyManager.Instance.DemandManager;
+    private EconomyManager economy => CarCompanyManager.Instance?.EconomyManager;
+    private UIManager ui => CarCompanyManager.Instance?.UIManager;
+    private DemandManager demand => CarCompanyManager.Instance?.DemandManager;
 
     private string[] tuningParamNames = { "power", "economy", "design", "safety" };
     private string[] tuningParamDisplay = { "Мощность", "Экономичность", "Дизайн", "Безопасность" };
@@ -68,11 +68,10 @@ public class TechManager : MonoBehaviour
     {
         if (car == null) return;
 
-        // Стартовые машины снимать нельзя — они базовая часть игры
+        // Стартовые машины снимать нельзя
         if (startCars != null && System.Array.Exists(startCars, c => c == car))
             return;
 
-        // Удаляем из списка созданных машин
         if (createdCars != null && createdCars.Contains(car))
             createdCars.Remove(car);
 
@@ -80,6 +79,14 @@ public class TechManager : MonoBehaviour
         car.platform = null;
 
         BuildAvailableCars();
+    }
+
+    // Если UIManager_PlatformUI вызывает по имени — используйте ДРУГОЕ имя:
+    public void UnregisterCustomCarByName(string carName)
+    {
+        if (string.IsNullOrEmpty(carName)) return;
+        CarBlueprint found = createdCars?.FirstOrDefault(c => c != null && c.carName == carName);
+        if (found != null) UnregisterCustomCar(found);
     }
 
     // ---- Платформы ----
@@ -493,7 +500,7 @@ public class TechManager : MonoBehaviour
         foreach (var c in availableCars)
             Debug.Log($" - {c.carName} (level {c.currentLevel})");
 
-        ui.CreateCarCards(availableCars);
+        ui?.CreateCarCards(availableCars);
     }
 
     public void ResearchTechnology(Technology tech)

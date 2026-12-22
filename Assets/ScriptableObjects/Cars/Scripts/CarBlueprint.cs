@@ -30,6 +30,9 @@ public class CarBlueprint : ScriptableObject
     [Header("Платформа")]
     public Platform platform;
 
+    [Header("Интерьер")]
+    public InteriorConfig interiorConfig = new InteriorConfig();
+
     [Header("Тип автомобиля")]
     public CarType carType;
 
@@ -94,6 +97,10 @@ public class CarBlueprint : ScriptableObject
             newCar.seasonalDemandMultipliers = new float[12];
             for (int i = 0; i < 12; i++) newCar.seasonalDemandMultipliers[i] = 1f;
         }
+
+        newCar.interiorConfig = this.interiorConfig != null
+            ? this.interiorConfig.Clone()
+            : new InteriorConfig();
 
         newCar.basePrice = this.basePrice;
         newCar.productionCost = this.productionCost;
@@ -258,7 +265,14 @@ public class CarBlueprint : ScriptableObject
         float tuningPrice = baseForPrice * GetTuningPriceModifier();
         float finalPrice = tuningPrice * priceModifier * GetDemandPriceModifier();
 
-        if (isElectric && CarCompanyManager.Instance != null && CarCompanyManager.Instance.EconomyManager.IsEvSubsidyActive)
+        // Интерьер — наценка (стоимость опций × 1.5 — маржа 50%)
+        if (interiorConfig != null)
+        {
+            float interiorCost = interiorConfig.GetTotalCost();
+            finalPrice += interiorCost * 1.5f;
+        }
+
+        if (isElectric && CarCompanyManager.Instance?.EconomyManager?.IsEvSubsidyActive == true)
             finalPrice *= 1.15f;
 
         return Mathf.RoundToInt(finalPrice);

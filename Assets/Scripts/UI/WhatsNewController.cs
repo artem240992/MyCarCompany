@@ -4,14 +4,11 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 // ==================== ОКНО «ЧТО НОВОГО» (версия с внедрением) ====================
-// Окно добавляется последним элементом в дерево главного игрового UI,
-// поэтому гарантированно выше всех элементов и первым получает клики —
-// независимо от Panel Settings и Sort Order отдельных UIDocument.
 public class WhatsNewController : MonoBehaviour
 {
     [Header("Настройки")]
     [SerializeField] private KeyCode _toggleKey = KeyCode.N;
-    [SerializeField] private VisualTreeAsset _windowAsset; // перетащите WhatsNew.uxml
+    [SerializeField] private VisualTreeAsset _windowAsset;
 
     private VisualElement _root;
     private Label _notes;
@@ -33,7 +30,8 @@ public class WhatsNewController : MonoBehaviour
         UIDocument mainDoc = null;
         for (int i = 0; i < 300 && mainDoc == null; i++)
         {
-            foreach (var doc in FindObjectsOfType<UIDocument>())
+            // ✅ ИСПРАВЛЕНО: SomeType → UIDocument
+            foreach (var doc in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
             {
                 if (doc.gameObject == gameObject) continue;
                 if (doc.rootVisualElement != null && doc.rootVisualElement.childCount > 0)
@@ -50,6 +48,7 @@ public class WhatsNewController : MonoBehaviour
             Debug.LogError("[WhatsNew] Не найден UIDocument игрового UI (MainUI).");
             yield break;
         }
+
         if (_windowAsset == null)
         {
             Debug.LogError("[WhatsNew] Не назначен ассет окна — перетащите WhatsNew.uxml в поле 'Window Asset'.");
@@ -58,36 +57,27 @@ public class WhatsNewController : MonoBehaviour
 
         // Внедряем окно последним ребёнком: последний = верхний для отрисовки и кликов.
         #if UNITY_EDITOR
-        if (_windowAsset != null)
-            Debug.Log($"[WhatsNew] Используется шаблон: {UnityEditor.AssetDatabase.GetAssetPath(_windowAsset)}");
+        Debug.Log($"[WhatsNew] Используется шаблон: {UnityEditor.AssetDatabase.GetAssetPath(_windowAsset)}");
         #endif
 
         var clone = _windowAsset.Instantiate();
         if (clone == null)
         {
-            #if UNITY_EDITOR
-        if (_windowAsset != null)
-            Debug.Log($"[WhatsNew] Используется шаблон: {UnityEditor.AssetDatabase.GetAssetPath(_windowAsset)}");
-        #endif
             Debug.LogError("[WhatsNew] Instantiate вернул null — файл в Resources повреждён или это не UXML.");
             yield break;
         }
+
         mainDoc.rootVisualElement.Add(clone);
 
-        // Растягиваем сам клон на весь экран: иначе обёртка живёт в потоке
-        // главного UI и её позицию диктуют его flex-настройки.
+        // Растягиваем клон на весь экран
         clone.style.position = Position.Absolute;
         clone.style.left = 0; clone.style.top = 0;
         clone.style.right = 0; clone.style.bottom = 0;
 
-        // Обёртка не должна перехватывать клики: когда окно скрыто,
-        // она превратилась бы в невидимую плёнку над всем интерфейсом.
+        // Обёртка не должна перехватывать клики (когда окно скрыто)
         clone.pickingMode = PickingMode.Ignore;
 
-        // Ищем корень окна: сначала среди потомков, затем проверяем сам клон.
-
-
-        // Ищем корень окна: сначала среди потомков, затем проверяем сам клон.
+        // Ищем корень окна
         _root = clone.Q("WhatsNewRoot");
         if (_root == null && clone.name == "WhatsNewRoot") _root = clone;
         if (_root == null)
@@ -109,7 +99,6 @@ public class WhatsNewController : MonoBehaviour
             yield break;
         }
 
-        // Поиски полей — только после того, как _root гарантированно найден.
         _notes = _root.Q<Label>("NotesText");
         _title = _root.Q<Label>("Title");
 
@@ -164,13 +153,13 @@ public class WhatsNewController : MonoBehaviour
             panel.style.flexDirection = FlexDirection.Column;
         }
 
-                var header = _title != null ? _title.parent : null;
+        var header = _title != null ? _title.parent : null;
         if (header != null)
         {
             header.style.flexDirection = FlexDirection.Row;
             header.style.justifyContent = Justify.SpaceBetween;
             header.style.alignItems = Align.FlexStart;
-            header.style.flexWrap = Wrap.Wrap;      // длинный заголовок переносится
+            header.style.flexWrap = Wrap.Wrap;
             header.style.marginBottom = 8;
         }
 
@@ -179,11 +168,10 @@ public class WhatsNewController : MonoBehaviour
             _title.style.fontSize = 26;
             _title.style.unityFontStyleAndWeight = FontStyle.Bold;
             _title.style.color = new Color(0.92f, 0.94f, 1f);
-            _title.style.whiteSpace = WhiteSpace.Normal;  // разрешаем переносы строк
+            _title.style.whiteSpace = WhiteSpace.Normal;
             _title.style.flexGrow = 1;
             _title.style.flexShrink = 1;
         }
-
 
         var close = _root.Q<Button>("CloseButton");
         if (close != null)

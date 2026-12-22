@@ -1,44 +1,30 @@
 using UnityEngine;
 using System.Linq;
 
-/// <summary>
-/// Единый сервис расчёта себестоимости, цены и прибыли автомобиля.
-/// Заменяет разрозненные расчёты в CarBlueprint, UIManager, EconomyManager.
-/// </summary>
 public class CarCostCalculator
 {
     private readonly EconomyManager _economy;
     private PlatformManager _platforms;
 
-    /// <summary>
-    /// Конструктор только с EconomyManager.
-    /// PlatformManager резолвится лениво через ServiceRegistry (или fallback на PlatformManager.Instance).
-    /// </summary>
     public CarCostCalculator(EconomyManager economy)
     {
         _economy = economy;
     }
 
-    /// <summary>Перегрузка для явной передачи PlatformManager (например, в тестах с моком).</summary>
     public CarCostCalculator(EconomyManager economy, PlatformManager platforms)
     {
         _economy = economy;
         _platforms = platforms;
     }
 
-    // Ленивая резолюция PlatformManager — не падаем, если сервис ещё не зарегистрирован
     private PlatformManager Platforms
     {
         get
         {
             if (_platforms == null)
             {
-                // Пытаемся через ServiceRegistry
                 if (!ServiceRegistry.TryResolve(out _platforms))
-                {
-                    // Fallback — синглтон
                     _platforms = PlatformManager.Instance;
-                }
             }
             return _platforms;
         }
@@ -47,7 +33,6 @@ public class CarCostCalculator
     public float GetPartCost(CarBlueprint car)
     {
         if (car == null || car.recipe == null) return 0f;
-
         var recipe = car.recipe;
         var partsMarket = CarCompanyManager.Instance?.PartsMarketManager;
         if (partsMarket == null) return 0f;
@@ -63,11 +48,9 @@ public class CarCostCalculator
     public float GetBaseCost(CarBlueprint car)
     {
         if (car == null) return 0f;
-
         float baseCost = (car.levels != null && car.currentLevel > 0 && car.currentLevel - 1 < car.levels.Length && car.levels[car.currentLevel - 1] != null)
             ? car.levels[car.currentLevel - 1].productionCost
             : car.productionCost;
-
         return baseCost * (1f + car.currentLevel * 0.1f);
     }
 
@@ -81,20 +64,14 @@ public class CarCostCalculator
     {
         trimMultiplier = 1f;
         if (car == null || car.recipe == null || car.recipe.availableTrims == null) return 0f;
-
         var trim = car.recipe.availableTrims.FirstOrDefault(t => t.trimName == car.selectedTrimName);
         if (trim == null) return 0f;
-
         trimMultiplier = trim.priceMultiplier;
         float optionsCost = 0f;
         if (trim.availableOptions != null)
-        {
             foreach (var opt in trim.availableOptions)
-            {
                 if (car.selectedOptionNames.Contains(opt.optionName))
                     optionsCost += opt.additionalCost;
-            }
-        }
         return optionsCost;
     }
 
@@ -111,7 +88,10 @@ public class CarCostCalculator
 
         float costWithOptions = (baseCost + optionsCost) * trimMult;
         float discount = GetPlatformDiscount(car);
-        return costWithOptions * (1f - discount);
+        float interiorCost = car.interiorConfig?.GetTotalCost() ?? 0f;
+
+        // Интерьер не участвует в скидке платформы — это отдельная статья
+        return costWithOptions * (1f - discount) + interiorCost;
     }
 
     public int GetModifiedPrice(CarBlueprint car)
@@ -122,8 +102,10 @@ public class CarCostCalculator
         float tuningPrice = baseForPrice * car.GetTuningPriceModifier();
         float finalPrice = tuningPrice * _economy.TotalPriceModifier * car.GetDemandPriceModifier();
 
-        if (car.isElectric && _economy.IsEvSubsidyActive)
-            finalPrice *= 1.15f;
+        if (car.interiorConfig != null)
+            finalPrice += car.interiorConfig.GetTotalCost() * 1.5f;
+
+        if (car.isElectric && _economy.IsEvSubsidyActive) finalPrice *= 1.15f;
 
         return Mathf.RoundToInt(finalPrice);
     }
@@ -131,16 +113,11 @@ public class CarCostCalculator
     public float GetProfit(CarBlueprint car)
     {
         if (car == null || _economy == null) return 0f;
-
         float cost = GetProductionCost(car);
         int price = GetModifiedPrice(car);
         float profitBeforeTax = price - cost;
-
-        // GetTaxRate требует DifficultyManager — оборачиваем в try/catch
         float taxRate = 0f;
-        try { taxRate = _economy.GetTaxRate(car); }
-        catch { taxRate = 0.05f; /* fallback */ }
-
+        try { taxRate = _economy.GetTaxRate(car); } catch { taxRate = 0.05f; }
         return profitBeforeTax * (1f - taxRate);
     }
 

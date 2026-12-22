@@ -2,10 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Лёгкий сервис-локатор. Регистрация в CarCompanyManager.Awake(),
-/// разрешение — в контроллерах и других классах.
-/// </summary>
 public static class ServiceRegistry
 {
     private static readonly Dictionary<Type, object> _services = new();
@@ -25,7 +21,7 @@ public static class ServiceRegistry
         if (_services.TryGetValue(typeof(T), out var svc) && svc is T t)
             return t;
 
-        // Fallback: если T — UnityEngine.Object, ищем в сцене
+        // Fallback: если T — UnityEngine.Object, ищем в сцене через non-generic API
         if (typeof(UnityEngine.Object).IsAssignableFrom(typeof(T)))
         {
             var found = UnityEngine.Object.FindAnyObjectByType(typeof(T));

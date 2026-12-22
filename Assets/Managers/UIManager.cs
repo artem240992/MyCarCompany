@@ -14,6 +14,7 @@ public partial class UIManager : MonoBehaviour
     private Toggle musicToggle;
     private Label newsTitleLabel;
     private Toggle themeToggle;
+    private InteriorViewController _interiorController;
 
     private Toggle newYearToggle;
 
@@ -801,6 +802,8 @@ public void RefreshCarListFromController() => RefreshCarList();
 
         _platformsController = new PlatformsWindowController();
         _platformsController.Bind(root, this);
+        _interiorController = new InteriorViewController();
+        _interiorController.Bind(root, this);
 
         // ---- График спроса ----
         demandGraphOverlay = root.Q<VisualElement>("DemandGraphOverlay");
@@ -1213,17 +1216,26 @@ ThemeManager.ApplyTo(root);
 
 
     private (float cost, float price, float profit) CalculateCurrentStats(CarBlueprint car)
-{
-    if (car == null) return (0f, 0, 0f);
+    {
+        if (car == null) return (0f, 0, 0f);
 
-    var calculator = ServiceRegistry.Resolve<CarCostCalculator>();
-    var stats = calculator.GetStats(car);
+        // 🛡 Пытаемся получить калькулятор; при отсутствии — создаём и регистрируем на лету.
+        // Это защита от гонки старта: TechManager.Initialize() вызывает CreateCarCards раньше,
+        // чем CarCompanyManager успевает зарегистрировать сервисы.
+        if (!ServiceRegistry.TryResolve(out CarCostCalculator calculator))
+        {
+            var econ = economy;                       // может быть null — калькулятор это переживёт
+            calculator = new CarCostCalculator(econ);
+            ServiceRegistry.Register(calculator);
+        }
 
-    float trimMult = 1f;
-    calculator.GetOptionsCost(car, out trimMult);
+        var stats = calculator.GetStats(car);
 
-    return (stats.cost, Mathf.RoundToInt(stats.price * trimMult), stats.profit);
-}
+        float trimMult = 1f;
+        calculator.GetOptionsCost(car, out trimMult);
+
+        return (stats.cost, Mathf.RoundToInt(stats.price * trimMult), stats.profit);
+    }
 
     // Метод открытия (вызывать по кнопке "Настроить" из карточки машины)
         public void OpenConfigurator(CarBlueprint car)
@@ -1298,6 +1310,50 @@ ThemeManager.ApplyTo(root);
         priceSection.Add(currentPriceLbl);
         priceSection.Add(incBtn);
         carConfiguratorContainer.Add(priceSection);
+
+        // --- БЛОК: Интерьер ---
+        VisualElement interiorSection = new VisualElement();
+        interiorSection.style.flexDirection = FlexDirection.Row;
+        interiorSection.style.alignItems = Align.Center;
+        interiorSection.style.marginBottom = 10;
+        interiorSection.style.paddingTop = 6;
+        interiorSection.style.paddingBottom = 6;
+        interiorSection.style.paddingLeft = 10;
+        interiorSection.style.paddingRight = 10;
+        interiorSection.style.backgroundColor = isDarkTheme ? new Color(0.2f, 0.22f, 0.3f) : new Color(0.9f, 0.92f, 1f);
+        interiorSection.style.borderTopLeftRadius = 4;
+        interiorSection.style.borderTopRightRadius = 4;
+
+        Label interiorTitle = new Label("🚗 Интерьер:");
+        interiorTitle.style.color = isDarkTheme ? Color.white : Color.black;
+        interiorTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+        interiorTitle.style.marginRight = 10;
+        interiorSection.Add(interiorTitle);
+
+        var interiorCfg = car.interiorConfig ?? new InteriorConfig();
+        Label interiorSummary = new Label(interiorCfg.GetSummary());
+        interiorSummary.style.color = isDarkTheme ? new Color(0.75f, 0.75f, 0.75f) : new Color(0.35f, 0.35f, 0.35f);
+        interiorSummary.style.fontSize = 12;
+        interiorSummary.style.flexGrow = 1;
+        interiorSection.Add(interiorSummary);
+
+        Button interiorBtn = new Button(() =>
+        {
+            _interiorController?.Open(car);
+        });
+        interiorBtn.text = "Открыть салон";
+        interiorBtn.style.backgroundColor = new Color(0.4f, 0.6f, 0.9f);
+        interiorBtn.style.color = Color.white;
+        interiorBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+        interiorBtn.style.paddingTop = 6; interiorBtn.style.paddingBottom = 6;
+        interiorBtn.style.paddingLeft = 14; interiorBtn.style.paddingRight = 14;
+        interiorBtn.style.borderTopLeftRadius = 4;
+        interiorBtn.style.borderTopRightRadius = 4;
+        interiorBtn.style.borderBottomLeftRadius = 4;
+        interiorBtn.style.borderBottomRightRadius = 4;
+        interiorSection.Add(interiorBtn);
+
+        carConfiguratorContainer.Add(interiorSection);
 
         // --- БЛОК: Коробка и Комплектация ---
         if (car.recipe != null)

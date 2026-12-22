@@ -12,7 +12,8 @@ public class SaveLoadManager : MonoBehaviour
     private Coroutine autoSaveCoroutine;
     [SerializeField] private float autoSaveInterval = 30f;
 
-    private string GetSavePath(int slot) => Application.persistentDataPath + $"/save_{slot}.json";
+    // public — чтобы тесты могли использовать тот же путь, не дублируя формат
+    public string GetSavePath(int slot) => Application.persistentDataPath + $"/save_{slot}.json";
 
     public SaveData GetCurrentSaveData() => currentSaveData;
 
@@ -31,20 +32,24 @@ public class SaveLoadManager : MonoBehaviour
             UIManager.Instance?.ShowNotification("Сохранение недоступно в демо-версии.");
             return;
         }
-        if (slot < 0) slot = currentSlot;
-        currentSlot = slot;
 
+        if (slot < 0) slot = currentSlot;
+
+        // Проверка — ДО side-effect'а currentSlot = slot,
+        // чтобы при отложенном сохранении состояние не менялось
         if (CarCompanyManager.Instance == null)
         {
             Debug.LogWarning("CarCompanyManager ещё не инициализирован, сохранение отложено");
             return;
         }
 
+        currentSlot = slot;
+
         SaveData data = new SaveData();
 
         // ---- Менеджеры (FillSaveData = записать в data) ----
-        InternationalManager.Instance?.FillSaveData(data);   // ✅ было LoadFromSave
-        IPManager.Instance?.FillSaveData(data);              // ✅ было LoadFromSave
+        InternationalManager.Instance?.FillSaveData(data);
+        IPManager.Instance?.FillSaveData(data);
 
         CarCompanyManager.Instance.EconomyManager.FillSaveData(data);
         CarCompanyManager.Instance.TechManager.FillSaveData(data);
@@ -73,8 +78,6 @@ public class SaveLoadManager : MonoBehaviour
         if (BrandManager.Instance != null)
         {
             data.companyName = BrandManager.Instance.companyName;
-            // если логотип хранится как путь:
-            // data.companyLogoPath = BrandManager.Instance.LogoPath;
         }
 
         // ---- Запись ----
@@ -82,28 +85,27 @@ public class SaveLoadManager : MonoBehaviour
         File.WriteAllText(GetSavePath(slot), json);
         currentSaveData = data;
         Debug.Log($"Игра сохранена в слот {slot} ({GetSavePath(slot)})");
-    }   // ← вот этой закрывающей скобки не хватало
-
-
+    }
 
     public void LoadGame(int slot = -1)
     {
         if (DemoManager.IsDemoBuild)
         {
-                    // Заслон «новой игры»: первый же вызов загрузки после меню
-        // перехватывает флаг и вместо загрузки делает сброс.
-        if (PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1)
-        {
-            PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
-            PlayerPrefs.Save();
-            Debug.Log("[SaveLoad] Флаг новой игры: заменяю загрузку сбросом состояния");
-            NewGame();
-            return;
-        }
+            // Заслон «новой игры»: первый же вызов загрузки после меню
+            // перехватывает флаг и вместо загрузки делает сброс.
+            if (PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1)
+            {
+                PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
+                PlayerPrefs.Save();
+                Debug.Log("[SaveLoad] Флаг новой игры: заменяю загрузку сбросом состояния");
+                NewGame();
+                return;
+            }
 
             UIManager.Instance?.ShowNotification("Загрузка недоступна в демо-версии.");
             return;
         }
+
         if (slot < 0) slot = currentSlot;
         currentSlot = slot;
 
@@ -126,46 +128,45 @@ public class SaveLoadManager : MonoBehaviour
 
         InternationalManager.Instance?.LoadFromSave(data);
         IPManager.Instance?.LoadFromSave(data);
-        CarCompanyManager.Instance.CompetitorManager.LoadFromSave(data);
-        CarCompanyManager.Instance.EconomyManager.LoadFromSave(data);
-        CarCompanyManager.Instance.TechManager.LoadFromSave(data);
+        CarCompanyManager.Instance?.CompetitorManager?.LoadFromSave(data);
+        CarCompanyManager.Instance?.EconomyManager?.LoadFromSave(data);
+        CarCompanyManager.Instance?.TechManager?.LoadFromSave(data);
         if (GameTimeManager.Instance != null)
             GameTimeManager.Instance.LoadFromSave(data.currentMonth, data.currentYear);
-        CarCompanyManager.Instance.ActionLogManager.LoadFromSave(data);
-        CarCompanyManager.Instance.AchievementManager.LoadFromSave(data);
-        CarCompanyManager.Instance.WarehouseManager.LoadFromSave(data);
+        CarCompanyManager.Instance?.ActionLogManager?.LoadFromSave(data);
+        CarCompanyManager.Instance?.AchievementManager?.LoadFromSave(data);
+        CarCompanyManager.Instance?.WarehouseManager?.LoadFromSave(data);
         if (ContractManager.Instance != null)
             ContractManager.Instance.LoadFromSave(data);
-        CarCompanyManager.Instance.PartsMarketManager.LoadFromSave(data);
-        CarCompanyManager.Instance.CustomerManager.LoadFromSave(data);
+        CarCompanyManager.Instance?.PartsMarketManager?.LoadFromSave(data);
+        CarCompanyManager.Instance?.CustomerManager?.LoadFromSave(data);
         MarketingManager.Instance?.LoadFromSave(data);
 
         // ---- ЗАГРУЗКА НОВЫХ ДАННЫХ ----
         LoanManager.Instance?.LoadFromSave(data);
         InvestmentManager.Instance?.LoadFromSave(data);
 
-        var ui = CarCompanyManager.Instance.UIManager;
-        if (ui != null && data.difficulty >= 0 && data.difficulty <= 2)
-            ui.SetDifficulty((UIManager.Difficulty)data.difficulty);
+        var ui = CarCompanyManager.Instance?.UIManager;
+        if (ui != null)
+        {
+            if (data.difficulty >= 0 && data.difficulty <= 2)
+                ui.SetDifficulty((UIManager.Difficulty)data.difficulty);
 
-        ui.UpdateMoneyLabels();
-        ui.UpdateReputationLabel();
-        ui.UpdateDateTimeDisplay();
-        ui.UpdateSavedDifficultyLabel();
-        ui.UpdateUpgradeUI();
-        ui.UpdateWarehouseLabels();
+            ui.UpdateMoneyLabels();
+            ui.UpdateReputationLabel();
+            ui.UpdateDateTimeDisplay();
+            ui.UpdateSavedDifficultyLabel();
+            ui.UpdateUpgradeUI();
+            ui.UpdateWarehouseLabels();
+        }
 
         if (BrandManager.Instance != null)
         {
             if (!string.IsNullOrEmpty(data.companyName))
                 BrandManager.Instance.SetCompanyName(data.companyName);
-            // if (!string.IsNullOrEmpty(data.companyLogoPath))
-            //     BrandManager.Instance.LoadLogoFromFile(data.companyLogoPath);
         }
 
         Debug.Log($"Игра загружена из слота {slot}");
-
-
     }
 
     public void NewGame()
@@ -176,43 +177,43 @@ public class SaveLoadManager : MonoBehaviour
 
         currentSaveData = new SaveData();
 
-        
-        // 2. ДОБАВЬТЕ СБРОС КОНТРАКТОВ:
+        // 2. Сброс контрактов
         if (ContractManager.Instance != null)
         {
             ContractManager.Instance.ResetContracts();
         }
 
-        // 3. ДОБАВЬТЕ СБРОС КОНКУРЕНТОВ:
-        if (CarCompanyManager.Instance.CompetitorManager != null)
+        // 3. Сброс конкурентов
+        if (CarCompanyManager.Instance?.CompetitorManager != null)
         {
-            // Если нужно полностью пересоздать конкурентов (новые имена, машины):
-            CarCompanyManager.Instance.CompetitorManager.Initialize(); 
-            
-            // ИЛИ, если вы хотите просто сбросить их деньги/репутацию:
-            // CarCompanyManager.Instance.CompetitorManager.ResetCompetitors();
+            CarCompanyManager.Instance.CompetitorManager.Initialize();
         }
-        // 1. Сброс экономики и персонала (вы уже добавили это ранее)
-        CarCompanyManager.Instance.EconomyManager.ResetState();
-        CarCompanyManager.Instance.TechManager.ResetTechs();
+
+        // 1. Сброс экономики и персонала
+        CarCompanyManager.Instance?.EconomyManager?.ResetState();
+        CarCompanyManager.Instance?.TechManager?.ResetTechs();
         if (GameTimeManager.Instance != null)
             GameTimeManager.Instance.LoadFromSave(1, 2025);
-        CarCompanyManager.Instance.ActionLogManager.ClearLogs();
-        CarCompanyManager.Instance.AchievementManager.ResetProgress();
-        CarCompanyManager.Instance.WarehouseManager.LoadFromSave(new SaveData());
+        CarCompanyManager.Instance?.ActionLogManager?.ClearLogs();
+        CarCompanyManager.Instance?.AchievementManager?.ResetProgress();
+        CarCompanyManager.Instance?.WarehouseManager?.LoadFromSave(new SaveData());
         MarketingManager.Instance?.LoadFromSave(new SaveData());
         LoanManager.Instance?.LoadFromSave(new SaveData());
         InvestmentManager.Instance?.LoadFromSave(new SaveData());
 
         TutorialManager.Instance?.ResetProgress();
+
         // Сброс платформ
         if (PlatformManager.Instance != null)
             PlatformManager.Instance.ResetPlatforms();
 
-        var ui = CarCompanyManager.Instance.UIManager;
-        ui.ShowWelcomeScreen();
-        ui.UpdateMoneyLabels();
-        ui.UpdateDateTimeDisplay();
+        var ui = CarCompanyManager.Instance?.UIManager;
+        if (ui != null)
+        {
+            ui.ShowWelcomeScreen();
+            ui.UpdateMoneyLabels();
+            ui.UpdateDateTimeDisplay();
+        }
 
         Debug.Log("Новая игра начата в слоте " + slot);
     }
@@ -261,6 +262,5 @@ public class SaveLoadManager : MonoBehaviour
     public void Initialize()
     {
         Debug.Log("SaveLoadManager инициализирован");
-        
     }
 }
