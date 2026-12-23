@@ -1,0 +1,88 @@
+/* ============================================================
+   MyCarCompany — Design System v2
+   CSS-переменные для тем. Управляются классом .theme-dark / .theme-light
+   на корне UI.
+   ============================================================ */
+
+:root, .theme-dark {
+    /* Фоны (слои от глубокого к приподнятому) */
+    --bg-layer-0: rgb(10, 19, 30);        /* самый глубокий (фон экрана) */
+    --bg-layer-1: rgb(19, 26, 36);        /* окна */
+    --bg-layer-2: rgb(26, 35, 48);        /* карточки, поля ввода */
+    --bg-layer-3: rgb(34, 46, 64);        /* приподнятые элементы */
+    --bg-layer-4: rgb(42, 54, 72);        /* hover */
+
+    /* Границы */
+    --border-subtle: rgba(255, 255, 255, 0.06);
+    --border-accent: rgba(255, 255, 255, 0.12);
+    --border-strong: rgba(255, 255, 255, 0.2);
+
+    /* Текст */
+    --text-primary: rgb(237, 242, 248);
+    --text-secondary: rgb(168, 184, 200);
+    --text-muted: rgb(107, 126, 146);
+
+    /* Акценты */
+    --amber: rgb(255, 179, 64);
+    --amber-bright: rgb(255, 201, 97);
+    --amber-glow: rgba(255, 179, 64, 0.15);
+    --blue: rgb(66, 165, 245);
+    --blue-dark: rgb(25, 118, 210);
+    --blue-glow: rgba(66, 165, 245, 0.15);
+    --green: rgb(102, 187, 106);
+    --red: rgb(239, 83, 80);
+
+    /* Состояния */
+    --hover-overlay: rgba(255, 179, 64, 0.12);
+    --active-overlay: rgba(255, 179, 64, 0.2);
+    --focus-ring: rgba(66, 165, 245, 0.5);
+}
+
+.theme-light {
+    --bg-layer-0: rgb(232, 237, 242);
+    --bg-layer-1: rgb(255, 255, 255);
+    --bg-layer-2: rgb(245, 248, 251);
+    --bg-layer-3: rgb(237, 241, 246);
+    --bg-layer-4: rgb(225, 231, 239);
+
+    --border-subtle: rgba(0, 0, 0, 0.08);
+    --border-accent: rgba(0, 0, 0, 0.15);
+    --border-strong: rgba(0, 0, 0, 0.25);
+
+    --text-primary: rgb(26, 37, 48);
+    --text-secondary: rgb(74, 89, 102);
+    --text-muted: rgb(123, 138, 153);
+
+    --amber: rgb(224, 149, 32);
+    --amber-bright: rgb(240, 165, 64);
+    --amber-glow: rgba(224, 149, 32, 0.12);
+    --blue: rgb(25, 118, 210);
+    --blue-dark: rgb(21, 101, 192);
+    --blue-glow: rgba(25, 118, 210, 0.12);
+    --green: rgb(46, 125, 50);
+    --red: rgb(198, 40, 40);
+
+    --hover-overlay: rgba(224, 149, 32, 0.1);
+    --active-overlay: rgba(224, 149, 32, 0.18);
+    --focus-ring: rgba(25, 118, 210, 0.4);
+}
+
+/* ============================================================
+   Новогодняя тема — переопределяет токены при .new-year-theme
+   ============================================================ */
+
+.new-year-theme.theme-dark {
+    --bg-layer-0: rgb(5, 15, 30);
+    --bg-layer-1: rgb(10, 25, 45);
+    --bg-layer-2: rgb(15, 35, 60);
+    --bg-layer-3: rgb(20, 45, 75);
+    --amber: rgb(255, 220, 100);
+    --amber-bright: rgb(255, 235, 150);
+    --amber-glow: rgba(255, 220, 100, 0.2);
+}
+
+.new-year-theme.theme-light {
+    --amber: rgb(200, 100, 100);
+    --amber-bright: rgb(220, 130, 130);
+    --amber-glow: rgba(200, 100, 100, 0.15);
+}

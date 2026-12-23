@@ -1,534 +1,654 @@
-/* === Общие === */
+@import url("DesignSystem.uss");
+
+/* ============================================================
+   БАЗА
+   ============================================================ */
+
+Button {
+    transition-property: background-color, border-color, color, translate, scale, opacity;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+}
+
+Toggle, TextField, IntegerField, FloatField, DropdownField, Slider, SliderInt {
+    transition-property: background-color, border-color, opacity;
+    transition-duration: 0.15s;
+}
+
+Label {
+    -unity-font-style: normal;
+}
+
+/* ============================================================
+   MAIN LAYOUT
+   ============================================================ */
+
 .main-interface {
     flex-grow: 1;
+    background-color: rgba(10, 19, 30, 0.0);  /* ПОЛНОСТЬЮ ПРОЗРАЧНЫЙ */
 }
 
 .main-panel {
-    display: flex;
-    padding: 10px;
+    flex-grow: 1;
+    background-color: transparent;
 }
 
-/* === Верхняя панель (исправлено) === */
+/* ============================================================
+   TOP BAR
+   ============================================================ */
+
 .top-bar {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    padding: 6px 12px;
-    background-color: rgba(0, 0, 0, 0.5);
-    border-radius: 6px;
-    margin-bottom: 8px;
-    flex-wrap: wrap;
-    gap: 4px;
+    padding: 8px 12px;
+    min-height: 52px;
+    background-color: rgba(232, 237, 242, 0.0);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--border-subtle);
 }
 
-/* Блоки ресурсов — компактные */
 .resource-block {
     flex-direction: row;
     align-items: center;
-    background-color: rgba(50, 50, 50, 0.7);
     padding: 4px 10px;
     border-radius: 6px;
-    border-width: 1px;
-    border-color: #555;
-    flex-shrink: 0;
-    min-width: 60px;
-    margin: 2px 4px;
+    transition-property: background-color;
+    transition-duration: 0.15s;
+}
+
+.resource-block:hover {
+    background-color: var(--hover-overlay);
 }
 
 .resource-icon {
-    font-size: 20px;
+    font-size: 18px;
     margin-right: 6px;
-    -unity-text-align: middle-center;
 }
 
 .resource-info {
     flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
 }
 
 .resource-value {
-    font-size: 20px;
-    font-weight: bold;
-    color: #ffd700;
-    white-space: nowrap;
+    font-size: 14px;
+    color: var(--text-primary);
+    -unity-font-style: bold;
 }
 
-/* Цвета для разных блоков */
-.auto-block .resource-value {
-    color: #7ec8e3;
-}
-
-.reputation-block .resource-value {
-    color: #FFD700;
-}
-
-/* Правая группа */
 .top-right {
     flex-direction: row;
     align-items: center;
-    flex-shrink: 0;
-    gap: 6px;
     margin-left: auto;
-    flex-wrap: wrap;
 }
 
 .top-label {
-    font-size: 12px;
-    color: #ccc;
-    white-space: nowrap;
-}
-
-.difficulty-display {
-    color: #ffaa00;
-    font-weight: bold;
-}
-
-.date-display {
-    color: #88ccff;
-}
-
-.season-display {
-    color: #88ff88;
-}
-
-.inflation-display {
-    color: #ff8888;
+    font-size: 11px;
+    color: var(--text-secondary);
+    padding: 2px 8px;
+    margin-left: 4px;
+    border-radius: 4px;
+    background-color: var(--bg-layer-2);
 }
 
 .hamburger-wrapper {
-    margin-left: 2px;
+    margin-left: 8px;
 }
 
 .hamburger {
-    font-size: 22px;
-    background-color: transparent;
+    font-size: 20px;
+    width: 40px;
+    height: 40px;
+    background-color: var(--bg-layer-3);
+    color: var(--text-primary);
     border-width: 0;
-    color: white;
-    padding: 0;
-    width: 32px;
-    height: 32px;
+    border-radius: 8px;
+    -unity-font-style: bold;
 }
 
-/* === Кнопка производства === */
+.hamburger:hover {
+    background-color: var(--amber);
+    color: rgb(0, 0, 0);
+    scale: 1.05 1.05;
+}
+
+.hamburger:active {
+    scale: 0.97 0.97;
+}
+
 .produce-button {
-    width: 100%;
-    height: 36px;
-    font-size: 14px;
-    margin-bottom: 8px;
-    background-color: #2a6a2a;
-    color: white;
-    border-radius: 6px;
+    font-size: 16px;
+    padding: 10px 20px;
+    margin: 8px 12px;
+    background-color: var(--amber-bright);
+    color: rgb(0, 0, 0);
+    -unity-font-style: bold;
     border-width: 0;
+    border-radius: 8px;
 }
 
 .produce-button:hover {
-    background-color: #3a8a3a;
+    scale: 1.02 1.02;
 }
 
-/* === Меню === */
-.menu-container {
-    position: absolute;
-    right: 10px;
-    top: 70px;
-    background-color: rgb(30, 30, 30);
-    border-radius: 8px;
-    padding: 8px;
-    display: none;
-    width: 150px;
+.produce-button:active {
+    scale: 0.98 0.98;
+    opacity: 0.9;
 }
 
-.menu-button {
-    width: 100%;
-    margin-bottom: 4px;
-    background-color: transparent;
-    color: white;
-    border-width: 0;
-    -unity-text-align: upper-left;
-    font-size: 14px;
-    padding: 4px 8px;
-}
+/* ============================================================
+   OVERLAYS
+   ============================================================ */
 
-.menu-button:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-}
-
-.menu-button-last {
-    margin-bottom: 0;
-}
-
-/* === Оверлеи и окна === */
 .overlay {
     position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.4);
-    display: none;
+    left: 0; top: 0; right: 0; bottom: 0;
+    background-color: rgba(0, 0, 0, 0.7);
     align-items: center;
     justify-content: center;
 }
 
+/* ============================================================
+   WINDOWS
+   ============================================================ */
+
 .window {
-    background-color: rgb(40, 40, 40);
+    background-color: var(--bg-layer-1);
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: var(--border-accent);
     padding: 20px;
-    border-radius: 10px;
-}
-
-.welcome-window {
-    width: 350px;
-    padding: 30px;
-}
-
-.cars-window {
-    width: 90%;
-    max-width: 900px;
-    height: 90%;
-    max-height: 800px;
-    background-color: rgb(40, 40, 40);
-    padding: 15px;
-    border-radius: 10px;
-    flex-direction: column;
-}
-
-.tech-window {
-    width: 90%;
-    max-width: 1200px;
-    height: 90%;
-    max-height: 800px;
-}
-
-.upgrade-window {
-    width: 400px;
-}
-
-.settings-window {
-    width: 350px;
-    padding: 30px;
-}
-
-.competitors-window {
-    width: 90%;
-    max-width: 1200px;
-    height: 85%;
-    max-height: 800px;
-    background-color: rgb(40, 40, 40);
-    padding: 20px;
-    border-radius: 10px;
-    flex-direction: column;
+    max-width: 700px;
+    max-height: 88%;
 }
 
 .window-header {
     flex-direction: row;
     justify-content: space-between;
-    margin-bottom: 10px;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--border-subtle);
 }
 
 .window-title {
     font-size: 20px;
-    color: white;
+    color: var(--text-primary);
+    -unity-font-style: bold;
 }
 
 .close-button {
-    font-size: 20px;
-    background-color: transparent;
-    border-width: 0;
-    color: white;
-}
-
-/* === Welcome === */
-.welcome-title {
-    font-size: 24px;
-    color: white;
-    margin-bottom: 10px;
-    -unity-text-align: middle-center;
-}
-
-.welcome-subtitle {
-    color: rgb(204, 204, 204);
-    margin-bottom: 15px;
-    -unity-text-align: middle-center;
-}
-
-.difficulty-button {
-    width: 100%;
-    margin-bottom: 8px;
-    color: white;
+    width: 32px;
+    height: 32px;
     font-size: 16px;
-}
-
-.difficulty-button-last {
-    margin-bottom: 0;
-}
-
-/* === Cars === */
-.count-control {
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 10px;
-}
-
-.count-label-text {
-    color: white;
-    margin-right: 10px;
-}
-
-.count-button {
-    width: 30px;
-}
-
-.count-label {
-    color: white;
-    font-size: 18px;
-    min-width: 40px;
-    -unity-text-align: middle-center;
-}
-
-.cars-container {
-    flex-direction: row;
-    flex-wrap: wrap;
-    max-height: 350px;
-}
-
-.car-card {
-    background-color: rgba(64, 64, 64, 255);
+    background-color: transparent;
+    color: var(--text-secondary);
+    border-width: 0;
     border-radius: 6px;
+    -unity-font-style: bold;
+}
+
+.close-button:hover {
+    background-color: rgba(239, 83, 80, 0.2);
+    color: var(--red);
+    scale: 1.1 1.1;
+}
+
+.close-button:active {
+    scale: 0.95 0.95;
+}
+
+/* ============================================================
+   MENU
+   ============================================================ */
+
+.menu-button-compact {
+    font-size: 13px;
     padding: 8px 12px;
-    margin-bottom: 6px;
-    flex-direction: column;
-    align-items: stretch;
+    background-color: var(--bg-layer-2);
+    color: var(--text-primary);
+    border-width: 0;
+    border-radius: 6px;
+    -unity-text-align: middle-left;
 }
 
-/* === Tech === */
-.tech-container {
-    flex-grow: 1;
+.menu-button-compact:hover {
+    background-color: var(--bg-layer-3);
+    translate: 2px 0;
+    border-left-width: 2px;
+    border-left-color: var(--amber);
 }
 
-/* === Upgrade === */
-.upgrade-label {
-    color: white;
-    margin-bottom: 5px;
+.menu-button-compact:active {
+    background-color: var(--active-overlay);
+    translate: 1px 0;
 }
 
-.upgrade-button {
-    margin-bottom: 10px;
-}
-
-/* === Settings === */
-.settings-subtitle {
-    color: rgb(204, 204, 204);
-    margin-bottom: 15px;
-}
-
-/* === Competitors === */
-.competitors-container {
-    flex-grow: 1;
-    max-height: 400px;
-}
+/* ============================================================
+   TABS
+   ============================================================ */
 
 .tab-button {
-    background-color: transparent;
-    color: #aaa;
+    font-size: 13px;
+    padding: 8px 16px;
+    background-color: var(--bg-layer-2);
+    color: var(--text-secondary);
     border-width: 0;
     border-bottom-width: 2px;
     border-bottom-color: transparent;
-    font-size: 14px;
-    padding: 6px 12px;
+    border-radius: 0;
+    -unity-font-style: bold;
 }
 
 .tab-button:hover {
-    color: white;
+    color: var(--text-primary);
+    border-bottom-color: var(--amber);
 }
 
-.tab-button.active {
-    color: white;
-    border-bottom-color: #ffcc00;
-}
+/* ============================================================
+   DIFFICULTY / WELCOME
+   ============================================================ */
 
-.refresh-button {
-    margin-top: 10px;
-}
-
-/* === Достижения === */
-.achievement-card {
-    background-color: rgba(30, 30, 30, 0.9);
+.difficulty-button {
+    font-size: 15px;
+    padding: 12px 20px;
+    margin-top: 6px;
+    margin-bottom: 6px;
+    background-color: var(--bg-layer-2);
+    color: var(--text-primary);
+    border-width: 1px;
+    border-color: var(--border-subtle);
     border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 8px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+}
+
+.difficulty-button:hover {
+    background-color: var(--amber-glow);
+    border-color: var(--amber);
+    scale: 1.02 1.02;
+}
+
+.difficulty-button:active {
+    scale: 0.98 0.98;
+    opacity: 0.9;
+}
+
+.difficulty-button-last {
+    margin-bottom: 16px;
+}
+
+.welcome-window {
+    width: 420px;
+    padding: 32px;
     align-items: center;
-    flex-direction: column;
 }
 
-.achievement-card-unlocked {
-    background-color: rgba(20, 50, 20, 0.9);
-}
-
-.achievement-icon {
-    width: 64px;
-    height: 64px;
+.welcome-title {
+    font-size: 28px;
+    color: var(--amber);
+    -unity-font-style: bold;
     margin-bottom: 8px;
 }
 
-.achievement-title {
-    font-size: 16px;
-    -unity-font-style: bold;
-    color: white;
-}
-
-.achievement-title-unlocked {
-    color: green;
-}
-
-.achievement-description {
-    font-size: 12px;
-    color: #ccc;
-    text-align: center;
-}
-
-.achievement-progress {
-    font-size: 12px;
-    color: #ffd700;
-}
-
-.achievement-unlocked {
+.welcome-subtitle {
     font-size: 14px;
-    color: green;
-    -unity-font-style: bold;
+    color: var(--text-secondary);
+    margin-bottom: 24px;
+    white-space: normal;
+    -unity-text-align: middle-center;
 }
 
-/* === Notifications & Misc === */
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+
+.settings-window {
+    background-color: var(--bg-layer-1);
+}
+
+.settings-title {
+    font-size: 20px;
+    color: var(--text-primary);
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+.settings-subtitle {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.settings-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background-color: var(--bg-layer-2);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: var(--border-subtle);
+}
+
+.settings-label {
+    font-size: 14px;
+    color: var(--text-primary);
+}
+
+/* ============================================================
+   UPGRADE
+   ============================================================ */
+
+.upgrade-label {
+    font-size: 16px;
+    color: var(--text-primary);
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+.upgrade-button {
+    font-size: 13px;
+    padding: 10px 16px;
+    background-color: var(--bg-layer-2);
+    color: var(--text-primary);
+    border-width: 1px;
+    border-color: var(--border-subtle);
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.upgrade-button:hover {
+    background-color: var(--amber-glow);
+    border-color: var(--amber);
+}
+
+/* ============================================================
+   NOTIFICATIONS / MISC
+   ============================================================ */
+
 .notification-container {
     position: absolute;
+    top: 70px;
     right: 20px;
-    bottom: 20px;
-    width: 300px;
-    flex-direction: column-reverse;
+    width: 320px;
+    flex-direction: column;
     align-items: flex-end;
 }
 
 .event-label {
-    font-size: 20px;
-    color: white;
-    align-self: center;
-    margin-top: 5px;
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    translate: -50% 0;
+    padding: 6px 16px;
+    background-color: var(--bg-layer-2);
+    color: var(--text-primary);
+    font-size: 13px;
+    border-radius: 20px;
+    border-width: 1px;
+    border-color: var(--border-subtle);
 }
 
 .version-label {
     position: absolute;
-    right: 10px;
-    bottom: 10px;
-    font-size: 12px;
-    color: #666;
+    bottom: 12px;
+    left: 16px;
+    font-size: 11px;
+    color: var(--text-muted);
 }
 
-.tutorial-button {
-    padding: 10px 24px;
+/* ============================================================
+   CAR CARDS
+   ============================================================ */
+
+.car-card {
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-width: 1px;
+    border-color: var(--border-subtle);
+    transition-property: background-color, border-color, translate;
+    transition-duration: 0.15s;
+}
+
+.car-card:hover {
+    border-color: var(--amber);
+    translate: 0 -1px;
+}
+
+/* ============================================================
+   TECH SCROLL VIEW
+   ============================================================ */
+
+.tech-scroll-view {
+    background-color: var(--bg-layer-0);
     border-radius: 8px;
-    font-size: 15px;
+    padding: 12px;
+}
+
+/* ============================================================
+   INPUTS
+   ============================================================ */
+
+TextField, IntegerField, FloatField, DropdownField {
+    background-color: var(--bg-layer-2);
+    color: var(--text-primary);
+    border-width: 1px;
+    border-color: var(--border-subtle);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+TextField:focus, IntegerField:focus, FloatField:focus, DropdownField:focus {
+    border-color: var(--blue);
+    border-width: 1px;
+}
+
+Toggle {
+    font-size: 13px;
+    color: var(--text-primary);
+}
+
+Toggle:hover {
+    opacity: 0.85;
+}
+
+Slider {
+    height: 20px;
+}
+
+ScrollView {
+    background-color: transparent;
+}
+
+/* ============================================================
+   NEW YEAR THEME (доп. стили)
+   ============================================================ */
+
+.new-year-theme .menu-btn {
+    border-left-width: 3px;
+    border-left-color: var(--amber);
+    background-color: rgba(0, 100, 50, 0.25);
+    color: rgb(255, 250, 230);
+}
+
+.new-year-theme .menu-btn:hover {
+    background-color: var(--amber-glow);
+}
+
+.new-year-theme .menu-btn.primary {
+    background-color: rgb(180, 30, 30);      /* плоский цвет вместо градиента */
+    border-left-color: var(--amber);
+}
+
+.theme-light TextField,
+.theme-light IntegerField,
+.theme-light FloatField,
+.theme-light DropdownField {
+    background-color: rgb(245, 248, 251);
+    color: rgb(26, 37, 48);
+}
+
+.new-year-theme .menu-btn.danger {
+    background-color: rgba(120, 0, 0, 0.6);
+    border-left-color: rgb(255, 100, 100);
+}
+
+/* ============================================================
+   КЛАССИЧЕСКИЙ ИНТЕРФЕЙС (legacy-ui)
+   Отключает новый дизайн и возвращает простой серый вид
+   ============================================================ */
+
+.legacy-ui Button {
+    transition-property: none;
+    transition-duration: 0s;
+}
+
+.legacy-ui .main-interface,
+.legacy-ui .main-panel {
+    background-color: rgb(40, 40, 40);
+}
+
+.legacy-ui.theme-light .main-interface,
+.legacy-ui.theme-light .main-panel {
+    background-color: rgb(240, 240, 240);
+}
+
+.legacy-ui .top-bar {
+    background-color: rgb(50, 50, 50);
+    border-bottom-color: rgb(70, 70, 70);
+}
+
+.legacy-ui.theme-light .top-bar {
+    background-color: rgb(230, 230, 230);
+    border-bottom-color: rgb(180, 180, 180);
+}
+
+.legacy-ui .window,
+.legacy-ui .settings-window {
+    background-color: rgb(40, 40, 40);
+    border-radius: 8px;
+    border-color: rgb(100, 100, 100);
+}
+
+.legacy-ui.theme-light .window,
+.legacy-ui.theme-light .settings-window {
+    background-color: rgb(240, 240, 240);
+    border-color: rgb(170, 170, 170);
+}
+
+.legacy-ui .menu-button-compact,
+.legacy-ui .difficulty-button,
+.legacy-ui .upgrade-button,
+.legacy-ui .tab-button {
+    background-color: rgb(60, 60, 60);
+    color: white;
+    border-radius: 4px;
     border-width: 0;
 }
-.tutorial-skip {
-    background-color: #666;
-    color: white;
-}
-.tutorial-next {
-    background-color: #4CAF50;
-    color: white;
-}
-.tutorial-skip:hover {
-    background-color: #888;
-}
-.tutorial-next:hover {
-    background-color: #66BB6A;
+
+.legacy-ui.theme-light .menu-button-compact,
+.legacy-ui.theme-light .difficulty-button,
+.legacy-ui.theme-light .upgrade-button,
+.legacy-ui.theme-light .tab-button {
+    background-color: rgb(220, 220, 220);
+    color: black;
 }
 
-.tab-button {
-    background-color: rgba(255,255,255,0.1);
-    color: #ccc;
-    font-size: 14px;
-    padding: 4px 8px;
-    border-width: 1px;
-    border-color: #555;
+.legacy-ui .menu-button-compact:hover {
+    background-color: rgb(80, 80, 80);
+    translate: 0 0;
+    border-left-width: 0;
+    border-left-color: transparent;
+}
+
+.legacy-ui.theme-light .menu-button-compact:hover {
+    background-color: rgb(200, 200, 200);
+}
+
+.legacy-ui .hamburger {
+    background-color: rgb(60, 60, 60);
+    color: white;
     border-radius: 4px;
-    transition-duration: 0.1s;
-}
-.tab-button:focus {
-    background-color: rgba(255,255,255,0.2);
-}
-.tab-button:hover {
-    background-color: rgba(255,255,255,0.15);
 }
 
-.menu-button-compact {
-    background-color: rgba(255,255,255,0.08);
+.legacy-ui.theme-light .hamburger {
+    background-color: rgb(200, 200, 200);
+    color: black;
+}
+
+.legacy-ui .hamburger:hover {
+    background-color: rgb(80, 80, 80);
     color: white;
-    font-size: 12px;
-    padding: 2px 6px;
-    border-width: 1px;
-    border-color: #444;
-    border-radius: 3px;
-    height: 22px;
+    scale: 1 1;
 }
 
-.menu-overlay-container {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 8px;
-    background-color: rgba(0, 0, 0, 0.3);
+.legacy-ui.theme-light .hamburger:hover {
+    background-color: rgb(180, 180, 180);
+    color: black;
+}
+
+.legacy-ui .produce-button {
+    background-color: rgb(80, 160, 80);
+    color: white;
+    border-radius: 4px;
+}
+
+.legacy-ui.theme-light .produce-button {
+    background-color: rgb(120, 200, 120);
+    color: black;
+}
+
+.legacy-ui .produce-button:hover {
+    background-color: rgb(100, 180, 100);
+    scale: 1 1;
+}
+
+.legacy-ui.theme-light .produce-button:hover {
+    background-color: rgb(140, 220, 140);
+}
+
+.legacy-ui .window-title,
+.legacy-ui .settings-title,
+.legacy-ui .settings-label,
+.legacy-ui .upgrade-label {
+    color: white;
+}
+
+.legacy-ui.theme-light .window-title,
+.legacy-ui.theme-light .settings-title,
+.legacy-ui.theme-light .settings-label,
+.legacy-ui.theme-light .upgrade-label {
+    color: black;
+}
+
+.legacy-ui .settings-row {
+    background-color: rgb(55, 55, 55);
+    border-color: rgb(70, 70, 70);
+}
+
+.legacy-ui.theme-light .settings-row {
+    background-color: rgb(230, 230, 230);
+    border-color: rgb(190, 190, 190);
+}
+
+.legacy-ui .car-card {
     border-radius: 6px;
-    width: 100%;
 }
 
-#newsActionsContainer {
-    flex-direction: column;
-    margin-top: 12px;
-    margin-bottom: 12px;
-}
-.news-action-button {
-    margin: 4px 0;
-    padding: 10px 14px;
-    background-color: #2a2a2a;
-    border-radius: 6px;
-    color: #ffffff;
-    -unity-font-style: normal;
-    white-space: normal;
-    unity-text-align: middle-left;
-}
-.news-action-button:hover {
-    background-color: #3a3a3a;
-}
-.news-action-effect {
-    color: #c8c8c8;
-    font-size: 12px;
-}
-.tech-scroll-view {
-    background-color: rgba(15, 15, 20, 0.95);
-    border-radius: 8px;
-    padding: 8px;
+.legacy-ui .car-card:hover {
+    translate: 0 0;
+    border-color: rgba(255, 255, 255, 0.06);
 }
 
-/* ===== СВЕТЛАЯ ТЕМА ДЛЯ ОКОН ===== */
-
-/* Делаем текст во всех окнах (оверлеях) черным и жирным */
-.overlay Label, 
-.overlay Button, 
-.overlay Toggle,
-.overlay DropdownField,
-.overlay IntegerField,
-.overlay TextField {
-    color: rgb(0, 0, 0);
-    -unity-font-style: bold;
+.legacy-ui .close-button:hover {
+    scale: 1 1;
+    background-color: transparent;
 }
 
-/* Меняем цвет фона самих окон на светло-серый, чтобы черный текст было видно */
-.overlay > VisualElement > VisualElement {
-    background-color: rgb(230, 230, 230) !important;
-}
-
-/* Немного затемняем второстепенный текст, чтобы он не сливался */
-.overlay .resource-info, 
-.overlay Label[style*="color: rgb(170, 170, 170)"] {
-    color: rgb(80, 80, 80);
+.legacy-ui .overlay {
+    background-color: rgba(0, 0, 0, 0.5);
 }

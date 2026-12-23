@@ -18,8 +18,8 @@ public class Technology
         return currentYear > availableYear || (currentYear == availableYear && currentMonth >= availableMonth);
     }
 
-    [Tooltip("Открывать ли машину при изучении технологии")]
-    public bool unlockCarOnResearch = true;
+    [Tooltip("Открывать ли машину при изучении технологии. По умолчанию — нет; включается явно для технологий-«открывашек».")]
+    public bool unlockCarOnResearch = false;
 
     // ---- НОВЫЕ ПОЛЯ ДЛЯ ВЛИЯНИЯ НА ЦЕНУ И СПРОС ----
     [Tooltip("Множитель цены (например, 1.1 = +10%)")]

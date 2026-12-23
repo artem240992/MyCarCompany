@@ -49,10 +49,11 @@ public class InteriorViewController : WindowController
         _isBuilt = true;
 
         _overlay = new VisualElement { name = "InteriorViewOverlay" };
+        _overlay.AddToClassList("overlay");
         _overlay.style.position = Position.Absolute;
         _overlay.style.left = 0; _overlay.style.top = 0;
         _overlay.style.right = 0; _overlay.style.bottom = 0;
-        _overlay.style.backgroundColor = new Color(0.02f, 0.02f, 0.04f, 0.8f);
+        _overlay.style.backgroundColor = new Color(0.04f, 0.07f, 0.12f, 1f);
         _overlay.style.alignItems = Align.Center;
         _overlay.style.justifyContent = Justify.Center;
         _overlay.style.display = DisplayStyle.None;
