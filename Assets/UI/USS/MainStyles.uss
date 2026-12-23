@@ -25,12 +25,12 @@ Label {
 
 .main-interface {
     flex-grow: 1;
-    background-color: var(--bg-layer-0);
+    background-color: rgba(10, 19, 30, 0.0);  /* ПОЛНОСТЬЮ ПРОЗРАЧНЫЙ */
 }
 
 .main-panel {
     flex-grow: 1;
-    background-color: var(--bg-layer-0);
+    background-color: transparent;
 }
 
 /* ============================================================
@@ -42,7 +42,7 @@ Label {
     align-items: center;
     padding: 8px 12px;
     min-height: 52px;
-    background-color: var(--bg-layer-1);
+    background-color: rgba(232, 237, 242, 0.0);
     border-bottom-width: 1px;
     border-bottom-color: var(--border-subtle);
 }
@@ -119,7 +119,7 @@ Label {
     font-size: 16px;
     padding: 10px 20px;
     margin: 8px 12px;
-    background-image: linear-gradient(180deg, var(--amber-bright) 0%, var(--amber) 100%);
+    background-color: var(--amber-bright);
     color: rgb(0, 0, 0);
     -unity-font-style: bold;
     border-width: 0;
@@ -480,8 +480,16 @@ ScrollView {
 }
 
 .new-year-theme .menu-btn.primary {
-    background-image: linear-gradient(180deg, rgb(200, 40, 40) 0%, rgb(160, 20, 20) 100%);
+    background-color: rgb(180, 30, 30);      /* плоский цвет вместо градиента */
     border-left-color: var(--amber);
+}
+
+.theme-light TextField,
+.theme-light IntegerField,
+.theme-light FloatField,
+.theme-light DropdownField {
+    background-color: rgb(245, 248, 251);
+    color: rgb(26, 37, 48);
 }
 
 .new-year-theme .menu-btn.danger {

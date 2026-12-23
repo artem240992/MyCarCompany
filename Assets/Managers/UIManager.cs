@@ -1796,20 +1796,51 @@ ThemeManager.ApplyTo(root);
             RefreshCarList(); 
 
         // 🆕 Видимость водяного знака компании и логотипа
-    var companyName = root.Q<Label>("CompanyNameLabel");
-    if (companyName != null)
-    {
-        companyName.style.color = isDark
-            ? new Color(0.75f, 0.82f, 0.95f, 1f)   // светлый на тёмном
-            : new Color(0.15f, 0.15f, 0.15f, 1f);  // тёмный на светлом
+        var companyName = root.Q<Label>("CompanyNameLabel");
+        if (companyName != null)
+        {
+            companyName.style.color = isDark
+                ? new Color(0.75f, 0.82f, 0.95f, 1f)   // светлый на тёмном
+                : new Color(0.15f, 0.15f, 0.15f, 1f);  // тёмный на светлом
+        }
+
+        var brandContainer = root.Q<VisualElement>("BackgroundBrandContainer");
+        if (brandContainer != null)
+        {
+            brandContainer.style.opacity = 0.2f;  // было 0.12 — стало заметнее
+        }   
+        ApplyBrandVisibility(isDark); 
     }
 
+    /// <summary>
+    /// Настраивает видимость водяного знака компании (BackgroundBrandContainer).
+    /// На тёмной теме — светлый текст + повышенная непрозрачность,
+    /// на светлой — тёмный текст + базовая непрозрачность.
+    /// </summary>
+    private void ApplyBrandVisibility(bool isDark)
+{
+    if (root == null) return;
+
+    // Контейнер: на тёмной теме нужна большая непрозрачность,
+    // иначе 12% чёрного текста сливаются с тёмным фоном
     var brandContainer = root.Q<VisualElement>("BackgroundBrandContainer");
     if (brandContainer != null)
-    {
-        brandContainer.style.opacity = 0.2f;  // было 0.12 — стало заметнее
-    }    
-    }
+        brandContainer.style.opacity = isDark ? 0.28f : 0.15f;
+
+    // Название компании
+    var companyName = root.Q<Label>("CompanyNameLabel");
+    if (companyName != null)
+        companyName.style.color = isDark
+            ? new Color(0.85f, 0.9f, 1f, 1f)    // светлый на тёмном
+            : new Color(0.1f, 0.1f, 0.15f, 1f); // тёмный на светлом
+
+    // Логотип: на тёмной теме даём лёгкую светлую подложку
+    var logo = root.Q<VisualElement>("CompanyLogoElement");
+    if (logo != null)
+        logo.style.backgroundColor = isDark
+            ? new Color(1f, 1f, 1f, 0.08f)
+            : new Color(0f, 0f, 0f, 0.04f);
+}
 
     // Вспомогательный метод для правильной покраски полей
     private void ApplyFieldStyle(VisualElement field, Color bg, Color text)
@@ -2969,56 +3000,120 @@ ThemeManager.ApplyTo(root);
 
     // Логика редактирования названия по клику
     private void SetupCompanyNameEditing()
+{
+    var nameLabel = root.Q<Label>("CompanyNameLabel");
+    if (nameLabel == null) return;
+
+    // Убеждаемся, что клик ловится (даже если родитель имеет picking-mode="Ignore")
+    nameLabel.pickingMode = PickingMode.Position;
+
+    // Hover-эффект — визуальный намёк, что элемент кликабелен
+    nameLabel.RegisterCallback<PointerEnterEvent>(_ => nameLabel.style.opacity = 0.7f);
+    nameLabel.RegisterCallback<PointerLeaveEvent>(_ => nameLabel.style.opacity = 1f);
+
+    // Клик — открываем поле ввода
+    nameLabel.RegisterCallback<ClickEvent>(_ =>
     {
-        var nameLabel = root.Q<Label>("CompanyNameLabel");
-        if (nameLabel == null) return;
+        // Защита от повторного открытия: если поле уже есть — выходим
+        var parent = nameLabel.parent;
+        if (parent == null) return;
+        if (parent.Q<TextField>("CompanyNameEditField") != null) return;
 
-        // При клике на текст...
-        nameLabel.RegisterCallback<ClickEvent>(evt =>
+        var textField = new TextField();
+        textField.name = "CompanyNameEditField";
+        textField.value = nameLabel.text;
+
+        // Ширина — подстраиваем под текст, минимум 400px
+        textField.style.width = Mathf.Max(400, nameLabel.text.Length * 20);
+        textField.style.fontSize = 42;
+        textField.style.marginTop = 4;
+        textField.style.marginBottom = 4;
+        textField.style.unityFontStyleAndWeight = FontStyle.Bold;
+
+        // Стилизуем поле под текущую тему (и внутренний input)
+        Color bg = isDarkTheme
+            ? new Color(0.15f, 0.2f, 0.28f, 0.95f)
+            : new Color(0.95f, 0.96f, 0.98f, 0.95f);
+        Color fg = isDarkTheme ? Color.white : Color.black;
+        textField.style.backgroundColor = bg;
+        textField.style.color = fg;
+
+        // Внутренний input-элемент UI Toolkit
+        textField.RegisterCallback<AttachToPanelEvent>(_ =>
         {
-            // Создаем поле ввода на месте лейбла
-            var textField = new TextField();
-            textField.value = nameLabel.text;
-            textField.style.width = 150;
-            textField.style.fontSize = 14;
-            textField.style.color = Color.black; // чтобы текст было видно на белом фоне инпута
-
-            // Заменяем Label на TextField
-            var parent = nameLabel.parent;
-            int index = parent.IndexOf(nameLabel);
-            parent.Insert(index, textField);
-            nameLabel.style.display = DisplayStyle.None; // Скрываем лейбл
-
-            textField.Focus(); // Автоматически ставим курсор
-
-            // Функция завершения редактирования
-            void FinishEditing(string newName)
+            var input = textField.Q(className: "unity-text-input");
+            if (input != null)
             {
-                if (!string.IsNullOrWhiteSpace(newName))
-                {
+                input.style.backgroundColor = bg;
+                input.style.color = fg;
+            }
+        });
+
+        // Вставляем поле перед лейблом
+        int index = parent.IndexOf(nameLabel);
+        parent.Insert(index, textField);
+        nameLabel.style.display = DisplayStyle.None;
+
+        // Завершение редактирования (общий колбэк)
+        bool finished = false;
+        void FinishEditing(string newName)
+        {
+            if (finished) return;
+            finished = true;
+
+            if (!string.IsNullOrWhiteSpace(newName))
+            {
+                newName = newName.Trim();
+                if (newName.Length > 40) newName = newName.Substring(0, 40);
+
+                if (BrandManager.Instance != null)
                     BrandManager.Instance.SetCompanyName(newName);
+                else
+                {
+                    PlayerPrefs.SetString("CompanyName", newName);
+                    PlayerPrefs.Save();
                 }
-                
-                // Возвращаем лейбл обратно
-                textField.RemoveFromHierarchy();
-                nameLabel.style.display = DisplayStyle.Flex;
-                nameLabel.text = BrandManager.Instance.companyName;
             }
 
-            // При нажатии Enter
-            textField.RegisterCallback<KeyDownEvent>(keyEvt =>
-            {
-                if (keyEvt.keyCode == KeyCode.Return || keyEvt.keyCode == KeyCode.KeypadEnter)
-                    FinishEditing(textField.value);
-            });
+            // Возвращаем лейбл
+            textField.RemoveFromHierarchy();
+            nameLabel.style.display = DisplayStyle.Flex;
+            nameLabel.text = BrandManager.Instance != null
+                ? BrandManager.Instance.companyName
+                : PlayerPrefs.GetString("CompanyName", "Моя Компания");
 
-            // Если кликнули мимо (потеряли фокус)
-            textField.RegisterCallback<BlurEvent>(blurEvt =>
+            // 🆕 Переприменяем цвет по текущей теме
+            ApplyBrandVisibility(isDarkTheme);
+        }
+
+        // Enter — применить
+        textField.RegisterCallback<KeyDownEvent>(evt =>
+        {
+            if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter)
             {
                 FinishEditing(textField.value);
-            });
+                evt.StopPropagation();
+            }
+            else if (evt.keyCode == KeyCode.Escape)
+            {
+                // Отмена — возвращаем без изменений
+                textField.RemoveFromHierarchy();
+                nameLabel.style.display = DisplayStyle.Flex;
+                finished = true;
+                evt.StopPropagation();
+            }
         });
-    }
+
+        // Blur (потеря фокуса) — применить
+        textField.RegisterCallback<BlurEvent>(_ =>
+        {
+            FinishEditing(textField.value);
+        });
+
+        // Фокус — после того как элемент добавлен в дерево
+        textField.schedule.Execute(() => textField.Focus()).ExecuteLater(30);
+    });
+}
 
 
     public void UpdateLogoUI()
