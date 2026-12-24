@@ -31,7 +31,7 @@ public class WhatsNewController : MonoBehaviour
         for (int i = 0; i < 300 && mainDoc == null; i++)
         {
             // ✅ ИСПРАВЛЕНО: SomeType → UIDocument
-            foreach (var doc in Object.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+            foreach (var doc in Object.FindObjectsByType<UIDocument>(FindObjectsInactive.Exclude))
             {
                 if (doc.gameObject == gameObject) continue;
                 if (doc.rootVisualElement != null && doc.rootVisualElement.childCount > 0)

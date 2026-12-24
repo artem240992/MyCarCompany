@@ -30,4 +30,7 @@ public class Technology
 
     [Header("Платформа (если технология открывает платформу)")]
     public Platform unlockedPlatform;
+
+    [Header("Двигатель (если технология открывает двигатель)")]
+    public EngineDesign unlockedEngine;
 }

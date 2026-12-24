@@ -19,6 +19,9 @@ public class CarBlueprint : ScriptableObject
     public int currentRange;
     public int maxRange;
 
+    [Header("Двигатель")]
+    public EngineDesign engineDesign;
+
     [Header("Текущая конфигурация игрока")]
     public string selectedTrimName = "";
     public string selectedTransmission = "АКПП";
@@ -87,6 +90,7 @@ public class CarBlueprint : ScriptableObject
         newCar.transmissionType = this.transmissionType;
         newCar.carType = this.carType;
         newCar.platform = this.platform;
+        newCar.engineDesign = this.engineDesign;
         newCar.demandHistory = new List<float>(this.demandHistory);
 
         // 🆕 Копируем сезонные множители (раньше терялись)
@@ -264,6 +268,10 @@ public class CarBlueprint : ScriptableObject
         int baseForPrice = (currentPrice != 0) ? currentPrice : basePrice;
         float tuningPrice = baseForPrice * GetTuningPriceModifier();
         float finalPrice = tuningPrice * priceModifier * GetDemandPriceModifier();
+
+        // 🆕 Двигатель: бонус к цене
+    if (engineDesign != null && engineDesign.isDeveloped)
+        finalPrice *= 1f + engineDesign.GetPriceBonus();
 
         // Интерьер — наценка (стоимость опций × 1.5 — маржа 50%)
         if (interiorConfig != null)

@@ -9,6 +9,9 @@ public class Platform : ScriptableObject
     [TextArea] public string description;
     public PlatformType type;
 
+    [Header("Время разработки (мес. для каждого уровня)")]
+    public int[] monthsForLevel = { 6, 9, 13, 18, 24 };
+
     [Header("Разработка (уровни 0–5)")]
     public int currentLevel = 0;
     public int maxLevel = 5;
@@ -71,6 +74,16 @@ public class Platform : ScriptableObject
         if (compatibleTypes == null || compatibleTypes.Length == 0) return true;
         if (car.carType == null) return true;
         return System.Array.IndexOf(compatibleTypes, car.carType) >= 0;
+    }
+
+
+    /// <summary>Сколько месяцев займёт следующая разработка.</summary>
+    public int GetMonthsForNextLevel()
+    {
+        if (currentLevel >= maxLevel) return 0;
+        if (monthsForLevel != null && currentLevel < monthsForLevel.Length)
+            return monthsForLevel[currentLevel];
+        return 6 + currentLevel * 3; // fallback
     }
 
     public bool CanAddModel(CarBlueprint car)

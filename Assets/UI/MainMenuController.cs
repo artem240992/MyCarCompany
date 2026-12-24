@@ -16,8 +16,10 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] private float _staggerDelay = 0.09f;
 
     private VisualElement _root;
+    private Label _version;
     private Label _title;
     private VisualElement _bg;
+    private VisualElement _titleRule;
     private Button _continueButton;
 
     // Ключи флагов для передачи решения в игровую сцену.
@@ -25,70 +27,33 @@ public class MainMenuController : MonoBehaviour
     public const string LoadSaveFlag = "mm_pendingLoadSave";
     public const string LastSlotKey = "mm_lastSaveSlot";
 
-
-        /// Если записанное имя сцены не входит в список билда — берём
-    /// игровую сцену из списка билда (первую не-менюшную).
-    private void ResolveGameSceneName()
-    {
-#if UNITY_EDITOR
-        if (SceneInBuild(_gameSceneName)) return;
-
-        for (int i = 0; i < UnityEditor.EditorBuildSettings.scenes.Length; i++)
-        {
-            var s = UnityEditor.EditorBuildSettings.scenes[i];
-            if (!s.enabled) continue;
-            string name = System.IO.Path.GetFileNameWithoutExtension(s.path);
-            if (name != "MainMenu")
-            {
-                Debug.Log($"[MainMenu] Сцена '{_gameSceneName}' не в билде — " +
-                          $"беру '{name}' из списка билда");
-                _gameSceneName = name;
-                return;
-            }
-        }
-        Debug.LogWarning("[MainMenu] В списке билда нет игровой сцены. " +
-                         "File → Build Profiles → Scene List.");
-#endif
-    }
-
-    private static bool SceneInBuild(string sceneName)
-    {
-#if UNITY_EDITOR
-        foreach (var s in UnityEditor.EditorBuildSettings.scenes)
-            if (s.enabled && System.IO.Path.GetFileNameWithoutExtension(s.path) == sceneName)
-                return true;
-#endif
-        return false;
-    }
-
-
+    // ==================== ЖИЗНЕННЫЙ ЦИКЛ ====================
 
     private void OnEnable()
     {
         var doc = GetComponent<UIDocument>();
         if (doc == null || _menuAsset == null) return;
+        if (doc.rootVisualElement == null) return;
 
-        var holder = doc.rootVisualElement;
-        var clone = _menuAsset.Instantiate();
-        clone.style.position = Position.Absolute;
-        clone.style.left = 0; clone.style.top = 0;
-        clone.style.right = 0; clone.style.bottom = 0;
-        clone.pickingMode = PickingMode.Ignore;
-        holder.Add(clone);
+        // UIDocument сам создаёт дерево из _menuAsset (визуал уже назначен в инспекторе).
+        // Клон вручную НЕ делаем — иначе меню рисуется дважды и верхний экземпляр
+        // перекрывает кнопки нижнего.
 
-        _root = clone.Q("MainMenuRoot");
-        if (_root == null) return;
+        _root = doc.rootVisualElement.Q("MainMenuRoot");
+        if (_root == null)
+        {
+            Debug.LogWarning("[MainMenu] MainMenuRoot не найден в разметке");
+            return;
+        }
 
         _title = _root.Q<Label>("GameTitle");
         _bg = _root.Q("BgGradient");
+        _titleRule = _root.Q("TitleRule");
+        _version = _root.Q<Label>("VersionLabel");
+        // Версия из Project Settings → Player → Version (PlayerSettings.bundleVersion)
+        if (_version != null)
+            _version.text = $"v{Application.version}";
 
-        // ---------- Навигация ----------
-        Wire("NewGameButton", OnNewGame);
-        Wire("ContinueButton", OnContinue);
-        Wire("SettingsButton", OnSettings);
-        Wire("QuitButton", OnQuit);
-        _continueButton = _root.Q<Button>("ContinueButton");
-        UpdateContinueAvailability();
         // ---------- Навигация ----------
         Wire("NewGameButton", OnNewGame);
         Wire("ContinueButton", OnContinue);
@@ -98,29 +63,21 @@ public class MainMenuController : MonoBehaviour
         UpdateContinueAvailability();
         ResolveGameSceneName();
 
-        // ---------- Анимации (как раньше) ----------
-        var logo = _root.Q("LogoBlock");
-        var buttons = _root.Q("ButtonsBlock");
-        var version = _root.Q("VersionLabel");
+        // ---------- Анимация появления ----------
+        StartIntro();
+    }
 
-        SetInvisible(logo, -30f);
-        int i = 0;
-        if (buttons != null)
-            foreach (var btn in buttons.Children())
-                SetInvisible(btn, 24f, _staggerDelay * i++);
-        SetInvisible(version, 0f);
+    private void Update()
+    {
+        TickIntro();
+        PulseTitle();
+        BreatheBg();
+    }
 
-        scheduleFade(logo, 0f);
-        i = 0;
-        if (buttons != null)
-            foreach (var btn in buttons.Children())
-                scheduleFade(btn, 0.25f + _staggerDelay * i++);
-        scheduleFade(version, 0.8f);
-
-        if (_title != null)
-            _title.schedule.Execute(PulseTitle).Every(16);
-        if (_bg != null)
-            _bg.schedule.Execute(BreatheBg).Every(16);
+    private void OnDisable()
+    {
+        _introTargets = null;
+        _introTime = -1f;
     }
 
     // ==================== НАВИГАЦИЯ ====================
@@ -190,28 +147,85 @@ public class MainMenuController : MonoBehaviour
         btn.clicked += handler;
     }
 
+    /// Если записанное имя сцены не входит в список билда — берём
+    /// игровую сцену из списка билда (первую не-менюшную).
+    private void ResolveGameSceneName()
+    {
+#if UNITY_EDITOR
+        if (SceneInBuild(_gameSceneName)) return;
+
+        for (int i = 0; i < UnityEditor.EditorBuildSettings.scenes.Length; i++)
+        {
+            var s = UnityEditor.EditorBuildSettings.scenes[i];
+            if (!s.enabled) continue;
+            string name = System.IO.Path.GetFileNameWithoutExtension(s.path);
+            if (name != "MainMenu" && name != "MainMenu2")
+            {
+                Debug.Log($"[MainMenu] Сцена '{_gameSceneName}' не в билде — " +
+                          $"беру '{name}' из списка билда");
+                _gameSceneName = name;
+                return;
+            }
+        }
+        Debug.LogWarning("[MainMenu] В списке билда нет игровой сцены. " +
+                         "File → Build Profiles → Scene List.");
+#endif
+    }
+
+    private static bool SceneInBuild(string sceneName)
+    {
+#if UNITY_EDITOR
+        foreach (var s in UnityEditor.EditorBuildSettings.scenes)
+            if (s.enabled && System.IO.Path.GetFileNameWithoutExtension(s.path) == sceneName)
+                return true;
+#endif
+        return false;
+    }
+
     // ==================== АНИМАЦИИ ====================
 
-    private void SetInvisible(VisualElement el, float shiftY, float delay = 0f)
+    // --- Появление: один тикер вместо schedule-таймеров, кнопки доезжают гарантированно ---
+    private float _introTime = -1f;
+    private VisualElement[] _introTargets;
+
+    private void StartIntro()
     {
-        if (el == null) return;
-        el.style.opacity = 0f;
-        el.style.translate = new Translate(0, shiftY, 0);
-        el.style.transitionProperty = new List<StylePropertyName> { "opacity", "translate" };
-        el.style.transitionDuration = new List<TimeValue> { 0.5f, 0.5f };
-        el.style.transitionDelay = new List<TimeValue> { delay * 1000f, delay * 1000f };
+        var logo = _root.Q("LogoBlock");
+        var buttons = _root.Q("ButtonsBlock");
+        var version = _root.Q("VersionLabel");
+
+        var list = new List<VisualElement>();
+        if (logo != null) list.Add(logo);
+        if (buttons != null) list.AddRange(buttons.Children());
+        if (version != null) list.Add(version);
+
+        _introTargets = list.ToArray();
+        _introTime = 0f;
     }
 
-    private void scheduleFade(VisualElement el, float delay)
+    private void TickIntro()
     {
-        if (el == null) return;
-        el.schedule.Execute(() =>
+        if (_introTargets == null || _introTime < 0f) return;
+
+        _introTime += Time.unscaledDeltaTime;
+        for (int i = 0; i < _introTargets.Length; i++)
         {
-            el.style.opacity = 1f;
-            el.style.translate = new Translate(0, 0, 0);
-        }).StartingIn((int)(delay * 1000));
+            float start = 0.25f + _staggerDelay * i;
+            float t = Mathf.Clamp01((_introTime - start) / 0.5f);
+            _introTargets[i].style.opacity = t;
+        }
+
+        if (_introTime > 2f)
+        {
+            // Финальная страховка: всё явно непрозрачно.
+            foreach (var el in _introTargets)
+                el.style.opacity = 1f;
+            _introTargets = null;
+            _introTime = -1f;
+        }
     }
 
+    // --- Пульсация заголовка ---
     private float _pulseTime;
     private void PulseTitle()
     {
@@ -222,14 +236,15 @@ public class MainMenuController : MonoBehaviour
             new Color(0.88f, 0.91f, 0.98f),
             new Color(0.65f, 0.80f, 1.0f),
             glow);
-        var rule = _root.Q("TitleRule");
-        if (rule != null)
-            rule.style.opacity = 0.6f + 0.4f * glow;
+        if (_titleRule != null)
+            _titleRule.style.opacity = 0.6f + 0.4f * glow;
     }
 
+    // --- «Дыхание» фона ---
     private float _bgTime;
     private void BreatheBg()
     {
+        if (_bg == null) return;
         _bgTime += Time.unscaledDeltaTime;
         float t = 0.5f + 0.5f * Mathf.Sin(_bgTime * 0.35f);
         _bg.style.backgroundColor = Color.Lerp(

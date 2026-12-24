@@ -18,6 +18,11 @@ public partial class UIManager : MonoBehaviour
 
     private Toggle newYearToggle;
 
+
+
+    private EnginesWindowController _enginesController;
+    private VisualElement enginesOverlay;
+
     private bool isDarkTheme = false;
     private Label newsDescriptionLabel;
     private Label newsImportanceLabel;
@@ -147,7 +152,12 @@ public partial class UIManager : MonoBehaviour
     private VisualElement upgradePartsContent;
 
     private SettingsWindowController _settingsController;
-private PlatformsWindowController _platformsController;
+    private PlatformsWindowController _platformsController;
+
+    private StaffWindowController _staffController;
+
+    private InnovationWindowController _innovationController;
+    private VisualElement innovationOverlay;
 
     [Header("Требования для улучшения конвейера")]
     public int conveyorEngineRequired = 2;
@@ -219,6 +229,8 @@ public void RefreshCarListFromController() => RefreshCarList();
     private string[] tuningParamDisplay = { "Мощность", "Экономичность", "Дизайн", "Безопасность" };
     private const int TUNING_MAX_LEVEL = 10;
     private VisualElement techGraphRoot;
+
+    private EngineConstructorViewController _engineConstructorController;
 
     private void Awake()
     {
@@ -808,8 +820,28 @@ public void RefreshCarListFromController() => RefreshCarList();
 
         _platformsController = new PlatformsWindowController();
         _platformsController.Bind(root, this);
+
+        _enginesController = new EnginesWindowController();
+        _enginesController.Bind(root, this);
+
+        _staffController = new StaffWindowController();
+        _staffController.Bind(root, this);
+
+        _innovationController = new InnovationWindowController();
+        _innovationController.Bind(root, this);
+
+        innovationOverlay = root.Q<VisualElement>("InnovationOverlay");
+        if (innovationOverlay != null) innovationOverlay.style.display = DisplayStyle.None;
+
+        enginesOverlay = root.Q<VisualElement>("EnginesOverlay");
+        if (enginesOverlay != null) enginesOverlay.style.display = DisplayStyle.None;
+
+
         _interiorController = new InteriorViewController();
         _interiorController.Bind(root, this);
+
+        _engineConstructorController = new EngineConstructorViewController();
+        _engineConstructorController.Bind(root, this);
 
         // ---- График спроса ----
         demandGraphOverlay = root.Q<VisualElement>("DemandGraphOverlay");
@@ -829,6 +861,10 @@ public void RefreshCarListFromController() => RefreshCarList();
         SubscribeButton("RefreshChargingButton", RefreshChargingUI);
         SubscribeButton("OpenPlatformsButton", OpenPlatformsWindow);
         SubscribeButton("ClosePlatformsButton", ClosePlatformsWindow);
+        SubscribeButton("OpenEnginesButton", OpenEnginesWindow);
+        SubscribeButton("CloseEnginesButton", CloseEnginesWindow);
+        SubscribeButton("OpenInnovationButton", OpenInnovationWindow);
+        SubscribeButton("CloseInnovationButton", CloseInnovationWindow);
         SubscribeButton("SaveConfiguratorButton", ApplyConfigurator);
         if (developPlatformButton != null)
             developPlatformButton.style.display = DisplayStyle.None; // кнопка устарела
@@ -1043,7 +1079,7 @@ ThemeManager.ApplyTo(root);
 
         SubscribeButton("OpenStaffButton", OpenStaffWindow);
         SubscribeButton("CloseStaffButton", CloseStaffWindow);
-        SubscribeButton("RefreshStaffButton", RefreshStaffUI);
+        SubscribeButton("RefreshStaffButton", () => _staffController?.Refresh());
 
         // ---- Контракты ----
         SubscribeButton("OpenContractsButton", OpenContractsWindow);
@@ -1226,7 +1262,53 @@ ThemeManager.ApplyTo(root);
         CloseConfigurator();
     }
     
-    
+
+    public void OpenEngineConstructor()
+    {
+        _engineConstructorController?.Open();
+    }
+
+    private void OpenInnovationWindow()
+    {
+        CloseMenuWindow();
+        HideAllOverlays();
+        if (innovationOverlay == null) return;
+        innovationOverlay.style.display = DisplayStyle.Flex;
+        AnimateWindowOpen(innovationOverlay);
+        _innovationController?.Refresh();
+    }
+
+    private void CloseInnovationWindow()
+    {
+        if (innovationOverlay != null)
+            AnimateWindowClose(innovationOverlay, () => innovationOverlay.style.display = DisplayStyle.None);
+    }
+
+    /// <summary>Обновить окно инноваций (вызывается при смене месяца).</summary>
+    public void RefreshInnovationUI()
+    {
+        if (innovationOverlay != null && innovationOverlay.style.display == DisplayStyle.Flex)
+            _innovationController?.Refresh();
+    }
+
+
+    private void OpenEnginesWindow()
+    {
+        CloseMenuWindow();
+        HideAllOverlays();
+        if (enginesOverlay == null) return;
+        enginesOverlay.style.display = DisplayStyle.Flex;
+        AnimateWindowOpen(enginesOverlay);
+        _enginesController?.Refresh();
+    }
+
+    private void CloseEnginesWindow()
+    {
+        if (enginesOverlay != null)
+            AnimateWindowClose(enginesOverlay, () => enginesOverlay.style.display = DisplayStyle.None);
+    }
+
+
     private void QuitGame()
     {
         #if UNITY_EDITOR
@@ -1379,6 +1461,61 @@ ThemeManager.ApplyTo(root);
         interiorSection.Add(interiorBtn);
 
         carConfiguratorContainer.Add(interiorSection);
+
+
+        // --- БЛОК: Двигатель ---
+        VisualElement engineSection = new VisualElement();
+        engineSection.style.flexDirection = FlexDirection.Row;
+        engineSection.style.alignItems = Align.Center;
+        engineSection.style.marginBottom = 10;
+        engineSection.style.paddingTop = 6;
+        engineSection.style.paddingBottom = 6;
+        engineSection.style.paddingLeft = 10;
+        engineSection.style.paddingRight = 10;
+        engineSection.style.backgroundColor = isDarkTheme ? new Color(0.2f, 0.22f, 0.3f) : new Color(0.9f, 0.92f, 1f);
+        engineSection.style.borderTopLeftRadius = 4;
+        engineSection.style.borderTopRightRadius = 4;
+
+        Label engineTitle = new Label("⚙️ Двигатель:");
+        engineTitle.style.color = isDarkTheme ? Color.white : Color.black;
+        engineTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+        engineTitle.style.marginRight = 10;
+        engineSection.Add(engineTitle);
+
+        List<string> engineChoices = new List<string> { "Стандартный" };
+        if (EngineManager.Instance != null && EngineManager.Instance.allEngines != null)
+        {
+            foreach (var eng in EngineManager.Instance.allEngines)
+                if (eng != null && eng.isDeveloped)
+                    engineChoices.Add(eng.engineName);
+        }
+
+        int currentIdx = 0;
+        if (car.engineDesign != null)
+        {
+            int idx = engineChoices.IndexOf(car.engineDesign.engineName);
+            if (idx >= 0) currentIdx = idx;
+        }
+
+        DropdownField engineDropdown = new DropdownField(engineChoices, currentIdx);
+        engineDropdown.style.flexGrow = 1;
+        engineDropdown.RegisterValueChangedCallback(evt =>
+        {
+            if (evt.newValue == "Стандартный")
+                car.engineDesign = null;
+            else
+                car.engineDesign = EngineManager.Instance?.GetEngineByName(evt.newValue);
+            UpdateCarCards();
+            var s = CalculateCurrentStats(car);
+            var c = carConfiguratorOverlay.Q<Label>("ConfigCostLabel");
+            var p = carConfiguratorOverlay.Q<Label>("ConfigProfitLabel");
+            if (c != null) c.text = $"Себестоимость: ${s.cost:F0}";
+            if (p != null) p.text = $"Чистая прибыль: ${s.profit:F0}";
+        });
+        ApplyFieldStyle(engineDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : new Color(0.95f, 0.95f, 0.95f), isDarkTheme ? Color.white : Color.black);
+        engineSection.Add(engineDropdown);
+
+        carConfiguratorContainer.Add(engineSection);
 
         // --- БЛОК: Коробка и Комплектация ---
         if (car.recipe != null)
@@ -5398,7 +5535,7 @@ ThemeManager.ApplyTo(root);
         menuContainer.style.display = DisplayStyle.None;
         mainPanel.style.display = DisplayStyle.None;
         AnimateWindowOpen(staffOverlay);
-        RefreshStaffUI();
+        _staffController?.Refresh();   // было: RefreshStaffUI()
     }
 
     private void CloseStaffWindow()

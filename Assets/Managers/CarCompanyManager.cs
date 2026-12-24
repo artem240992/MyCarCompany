@@ -24,6 +24,9 @@ public class CarCompanyManager : MonoBehaviour
     [Header("Дополнительные технологии (ассеты)")]
     [SerializeField] private TechnologyAsset[] additionalTechnologies;
 
+    public EngineManager EngineManager { get; private set; }
+    public InnovationDepartment InnovationDepartment { get; private set; }
+
     public CustomerManager CustomerManager { get; private set; }
 
     // ---- Существующие менеджеры ----
@@ -61,10 +64,22 @@ public class CarCompanyManager : MonoBehaviour
 
     private void Awake()
     {
+        if (InnovationDepartment.Instance == null)
+        {
+            var idGo = new GameObject("InnovationDepartment");
+            idGo.AddComponent<InnovationDepartment>();
+        }
+
         if (PlatformManager.Instance == null)
         {
             var pmGo = new GameObject("PlatformManager");
             pmGo.AddComponent<PlatformManager>();
+        }
+
+        if (EngineManager.Instance == null)   // 🆕
+        {
+            var emGo = new GameObject("EngineManager");
+            emGo.AddComponent<EngineManager>();
         }
 
         if (Instance != null && Instance != this)
@@ -148,6 +163,7 @@ public class CarCompanyManager : MonoBehaviour
         if (InternationalManager != null)    ServiceRegistry.Register(InternationalManager);
         if (IPManager != null)               ServiceRegistry.Register(IPManager);
         if (ContractManager != null)         ServiceRegistry.Register(ContractManager);
+        if (InnovationDepartment.Instance != null) ServiceRegistry.Register(InnovationDepartment.Instance);
 
         // Синглтоны
         if (PlatformManager.Instance != null) ServiceRegistry.Register(PlatformManager.Instance);
@@ -155,6 +171,9 @@ public class CarCompanyManager : MonoBehaviour
         // 🆕 Калькулятор себестоимости — после того как EconomyManager уже зарегистрирован
         if (EconomyManager != null)
             ServiceRegistry.Register(new CarCostCalculator(EconomyManager));
+
+        if (EngineManager.Instance != null) ServiceRegistry.Register(EngineManager.Instance);
+        if (InnovationDepartment.Instance != null) ServiceRegistry.Register(InnovationDepartment.Instance);
 
         Debug.Log("[CarCompanyManager] Сервисы зарегистрированы в ServiceRegistry");
     }
@@ -265,6 +284,7 @@ public class CarCompanyManager : MonoBehaviour
 
     private void Update()
     {
+        if (DifficultySelector.Blocking) return;   // панель сложности открыта — игра стоит
         if (Input.GetKeyDown(KeyCode.Escape))
         {
 #if UNITY_EDITOR

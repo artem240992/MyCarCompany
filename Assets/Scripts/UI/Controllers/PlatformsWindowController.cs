@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// Контроллер окна платформ: список карточек, улучшение, создание моделей.
+/// Контроллер окна платформ: список карточек, разработка/улучшение (быстро/медленно),
+/// создание моделей.
 /// </summary>
 public class PlatformsWindowController : WindowController
 {
@@ -75,23 +76,83 @@ public class PlatformsWindowController : WindowController
         actions.style.marginTop = 6;
         actions.style.flexWrap = Wrap.Wrap;
 
-        if (platform.currentLevel < platform.maxLevel)
+        var dept = InnovationDepartment.Instance;
+        bool inDevelopment = dept != null && dept.IsInDevelopment(platform);
+        var proj = dept?.GetProjectForPlatform(platform);
+
+        if (inDevelopment && proj != null)
+        {
+            // 🔬 В разработке — прогресс + ускорение
+            var statusLabel = new Label($"🔬 В разработке: {proj.monthsRemaining} мес. (из {proj.totalMonths})");
+            statusLabel.style.color = new Color(1f, 0.85f, 0.3f);
+            statusLabel.style.fontSize = 13;
+            statusLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            statusLabel.style.marginRight = 10;
+            actions.Add(statusLabel);
+
+            int accelCost = dept.GetAccelerationCost(proj);
+            if (accelCost > 0)
+            {
+                var accelBtn = new Button(() =>
+                {
+                    if (dept.TryAccelerateProject(proj)) Refresh();
+                });
+                accelBtn.text = $"⚡ Ускорить (${accelCost})";
+                accelBtn.style.marginRight = 6;
+                accelBtn.style.marginBottom = 4;
+                accelBtn.style.backgroundColor = new Color(0.9f, 0.6f, 0.2f);
+                accelBtn.style.color = Color.black;
+                accelBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                actions.Add(accelBtn);
+            }
+        }
+        else if (platform.currentLevel < platform.maxLevel)
         {
             int cost = platform.NextLevelCost;
-            var improveBtn = new Button(() =>
+
+            // ⚡ Быстро за деньги
+            var fastBtn = new Button(() =>
             {
-                if (manager.TryDevelopPlatform(platform))
-                    Refresh();
+                if (manager.TryDevelopPlatform(platform)) Refresh();
             });
-            improveBtn.text = platform.currentLevel == 0
-                ? $"Разработать (${cost})"
-                : $"Улучшить до ур. {platform.currentLevel + 1} (${cost})";
-            improveBtn.style.marginRight = 6;
-            improveBtn.style.marginBottom = 4;
-            improveBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
-            improveBtn.style.color = Color.black;
-            improveBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
-            actions.Add(improveBtn);
+            fastBtn.text = platform.currentLevel == 0
+                ? $"⚡ Разработать (${cost})"
+                : $"⚡ Улучшить (${cost})";
+            fastBtn.style.marginRight = 6;
+            fastBtn.style.marginBottom = 4;
+            fastBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
+            fastBtn.style.color = Color.black;
+            fastBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+            actions.Add(fastBtn);
+
+            // 🔬 Медленно (бесплатно)
+            if (dept != null)
+            {
+                int months = platform.GetMonthsForNextLevel();
+                var eco = CarCompanyManager.Instance?.EconomyManager;
+                if (eco != null && eco.EngineerCount > 0)
+                {
+                    int red = eco.EngineerCount / Mathf.Max(1, dept.engineersPerMonthDiscount);
+                    months = Mathf.Max(1, months - red);
+                }
+                var slowBtn = new Button(() =>
+                {
+                    if (dept.TryStartPlatformProject(platform)) Refresh();
+                });
+                slowBtn.text = $"🔬 Разработка ({months} мес.)";
+                slowBtn.style.marginBottom = 4;
+                slowBtn.style.backgroundColor = new Color(0.4f, 0.6f, 0.9f);
+                slowBtn.style.color = Color.white;
+                slowBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                actions.Add(slowBtn);
+            }
+        }
+        else
+        {
+            var maxLabel = new Label("Максимальный уровень");
+            maxLabel.style.fontSize = 12;
+            maxLabel.style.color = new Color(0.1f, 0.5f, 0.1f);
+            actions.Add(maxLabel);
         }
 
         if (platform.isDeveloped)

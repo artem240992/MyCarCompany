@@ -90,8 +90,13 @@ public class CarCostCalculator
         float discount = GetPlatformDiscount(car);
         float interiorCost = car.interiorConfig?.GetTotalCost() ?? 0f;
 
+        // 🆕 Двигатель: стоимость производства
+        float engineCost = (car.engineDesign != null && car.engineDesign.isDeveloped)
+            ? car.engineDesign.GetProductionCost()
+            : 0f;
+
         // Интерьер не участвует в скидке платформы — это отдельная статья
-        return costWithOptions * (1f - discount) + interiorCost;
+        return costWithOptions * (1f - discount) + interiorCost+ engineCost;;
     }
 
     public int GetModifiedPrice(CarBlueprint car)
@@ -104,6 +109,10 @@ public class CarCostCalculator
 
         if (car.interiorConfig != null)
             finalPrice += car.interiorConfig.GetTotalCost() * 1.5f;
+        
+        // 🆕 Двигатель: бонус к цене
+        if (car.engineDesign != null && car.engineDesign.isDeveloped)
+            finalPrice *= 1f + car.engineDesign.GetPriceBonus();
 
         if (car.isElectric && _economy.IsEvSubsidyActive) finalPrice *= 1.15f;
 

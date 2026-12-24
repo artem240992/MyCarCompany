@@ -99,7 +99,7 @@
     </ui:VisualElement>
 
     <!-- ===== ОВЕРЛЕЙ МЕНЮ ===== -->
-    <ui:VisualElement name="MenuOverlay" class="overlay">
+    <ui:VisualElement name="MenuOverlay" class="overlay" style="display: none;">
         <ui:VisualElement style="width: 80%; max-width: 600px; height: 80%; max-height: 700px; background-color: rgb(240,240,240); padding:20px; border-radius:10px; flex-direction:column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction:row; justify-content:space-between; margin-bottom:10px; flex-shrink:0;">
                 <ui:Label text="📋 Главное меню" style="font-size:20px; color:black; -unity-font-style: bold;"/>
@@ -116,6 +116,8 @@
                         <ui:Button text="Улучшения" name="OpenUpgradeButton" class="menu-button-compact" tooltip="Открыть окно улучшений завода"/>
                         <ui:Button text="Персонал" name="OpenStaffButton" class="menu-button-compact" tooltip="Найм и управление сотрудниками"/>
                         <ui:Button text="Платформы" name="OpenPlatformsButton" class="menu-button-compact" tooltip="Разрабатывайте платформы для удешевления производства"/>
+                        <ui:Button text="Инновации" name="OpenInnovationButton" class="menu-button-compact" tooltip="Отдел инноваций: активные проекты и прогресс"/>
+                        <ui:Button text="Двигатели" name="OpenEnginesButton" class="menu-button-compact" tooltip="Разработка собственных двигателей"/>
                         <ui:Button text="Конструктор моделей" name="OpenModelBuilderButton" class="menu-button-compact" tooltip="Создавайте новые модели на платформах"/>
                         <ui:Button text="Модельный ряд" name="OpenProductionLineButton" class="menu-button-compact" tooltip="Просмотр платформ, моделей и скидок"/>
 
@@ -173,7 +175,7 @@
     </ui:VisualElement>
 
     <!-- Cars -->
-    <ui:VisualElement name="CarsOverlay" class="overlay">
+    <ui:VisualElement name="CarsOverlay" class="overlay" style="display: none;">
         <ui:VisualElement name="CarsWindow" style="width: 92%; max-width: 1050px; height: 90%; max-height: 800px; background-color: rgb(240, 240, 240); padding: 15px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
                 <ui:Label text="Производство машин" style="font-size: 20px; color: black; -unity-font-style: bold;" tooltip="Окно производства автомобилей"/>
@@ -196,7 +198,7 @@
     </ui:VisualElement>
 
     <!-- Tech -->
-    <ui:VisualElement name="TechOverlay" class="overlay">
+    <ui:VisualElement name="TechOverlay" class="overlay" style="display: none;">
         <ui:VisualElement name="TechWindow" style="width: 95%; max-width: 1200px; height: 80%; max-height: 700px; min-height: 300px; background-color: rgb(240, 240, 240); padding: 8px 16px 12px 16px; border-radius: 10px; flex-direction: column; align-self: center; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; align-items: center; margin-bottom: 4px; flex-shrink: 0;">
                 <ui:Label text="Дерево технологий" style="font-size: 18px; color: black; -unity-font-style: bold; flex-grow: 1; -unity-text-align: middle-center;" tooltip="Исследуйте технологии для улучшения производства и открытия новых возможностей"/>
@@ -207,7 +209,7 @@
     </ui:VisualElement>
 
     <!-- Upgrade -->
-    <ui:VisualElement name="UpgradeOverlay" class="overlay">
+    <ui:VisualElement name="UpgradeOverlay" class="overlay" style="display: none;">
         <ui:VisualElement name="UpgradeWindow" style="width: 90%; max-width: 600px; height: 85%; max-height: 700px; background-color: rgb(240, 240, 240); padding: 16px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
                 <ui:Label text="Улучшения завода" style="font-size: 20px; color: black; -unity-font-style: bold;" tooltip="Улучшайте завод и управляйте деталями"/>
@@ -253,7 +255,7 @@
     </ui:VisualElement>
 
     <!-- Settings -->
-<ui:VisualElement name="SettingsOverlay" class="overlay">
+<ui:VisualElement name="SettingsOverlay" class="overlay" style="display: none;">
     <ui:VisualElement name="SettingsWindow" class="window settings-window">
         <ui:VisualElement class="window-header">
             <ui:Label text="Настройки сложности" class="window-title" tooltip="Измените сложность игры (применится после перезагрузки)"/>
@@ -276,7 +278,7 @@
 </ui:VisualElement>
 
     <!-- Competitors -->
-    <ui:VisualElement name="CompetitorsOverlay" class="overlay">
+    <ui:VisualElement name="CompetitorsOverlay" class="overlay" style="display: none;">
         <ui:VisualElement name="CompetitorsWindow" style="width: 90%; max-width: 1200px; height: 85%; max-height: 800px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
                 <ui:Label text="Конкуренты" style="font-size: 20px; color: black; -unity-font-style: bold;" tooltip="Информация о конкурентах и журнал их действий"/>
@@ -293,7 +295,7 @@
     </ui:VisualElement>
 
     <!-- Achievements -->
-    <ui:VisualElement name="AchievementsOverlay" class="overlay">
+    <ui:VisualElement name="AchievementsOverlay" class="overlay" style="display: none;">
         <ui:VisualElement name="AchievementsWindow" style="width: 80%; max-width: 800px; height: 80%; max-height: 700px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
                 <ui:Label text="Достижения" style="font-size: 20px; color: black; -unity-font-style: bold;" tooltip="Список достижений и прогресс"/>
@@ -304,7 +306,7 @@
     </ui:VisualElement>
 
     <!-- Marketing -->
-    <ui:VisualElement name="MarketingOverlay" class="overlay">
+    <ui:VisualElement name="MarketingOverlay" class="overlay" style="display: none;">
         <ui:VisualElement name="MarketingWindow" style="width: 90%; max-width: 900px; height: 85%; max-height: 700px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
                 <ui:Label text="Маркетинговые кампании" style="font-size: 20px; color: black; -unity-font-style: bold;" tooltip="Управляйте рекламными кампаниями и отслеживайте их эффективность"/>
@@ -352,7 +354,7 @@
     </ui:VisualElement>
 
     <!-- Offices -->
-    <ui:VisualElement name="OfficesOverlay" class="overlay">
+    <ui:VisualElement name="OfficesOverlay" class="overlay" style="display: none;">
         <ui:VisualElement style="width: 80%; max-width: 800px; height: 80%; max-height: 700px; background-color: rgb(240,240,240); padding:20px; border-radius:10px; flex-direction:column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction:row; justify-content:space-between; margin-bottom:10px; flex-shrink:0;">
                 <ui:Label text="🌍 Зарубежные рынки" style="font-size:20px; color:black; -unity-font-style: bold;"/>
@@ -386,7 +388,6 @@
         </ui:VisualElement>
     </ui:VisualElement>
 
-    <!-- Platforms -->
    <!-- Platforms -->
     <ui:VisualElement name="PlatformsOverlay" class="overlay" style="display: none;">
         <ui:VisualElement style="width: 85%; max-width: 950px; height: 85%; max-height: 780px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
@@ -404,8 +405,44 @@
         </ui:VisualElement>
     </ui:VisualElement>
 
+    <!-- Innovation Department -->
+    <ui:VisualElement name="InnovationOverlay" class="overlay" style="display: none;">
+        <ui:VisualElement style="width: 85%; max-width: 900px; height: 80%; max-height: 700px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
+            <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
+                <ui:Label text="🧪 Отдел инноваций" style="font-size: 20px; color: #996515; -unity-font-style: bold;"/>
+                <ui:Button text="✕" name="CloseInnovationButton" style="font-size: 20px; background-color: transparent; border-width: 0; color: black; -unity-font-style: bold;"/>
+            </ui:VisualElement>
+            <ui:Label text="Разработка платформ и двигателей идёт во времени. Ускорить проект можно доплатой." style="color: #444; font-size: 12px; white-space: normal; margin-bottom: 10px; flex-shrink: 0;"/>
+            <ui:ScrollView style="flex-grow: 1; min-height: 200px;">
+                <ui:VisualElement name="InnovationListContainer" style="flex-direction: column;"/>
+            </ui:ScrollView>
+            <ui:VisualElement style="flex-direction: row; justify-content: flex-end; margin-top: 10px; flex-shrink: 0;">
+                <ui:Button name="RefreshInnovationButton" text="Обновить" style="background-color: #ccc; color: black; -unity-font-style: bold; padding: 6px 16px;"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+
+    <!-- Engines -->
+    <ui:VisualElement name="EnginesOverlay" class="overlay" style="display: none;">
+        <ui:VisualElement style="width: 85%; max-width: 950px; height: 85%; max-height: 780px; background-color: rgb(240, 240, 240); padding: 20px; border-radius: 10px; flex-direction: column; border-width: 2px; border-color: #aaa;">
+            <ui:VisualElement style="flex-direction: row; justify-content: space-between; margin-bottom: 10px; flex-shrink: 0;">
+                <ui:Label text="⚙️ Двигатели" style="font-size: 20px; color: #996515; -unity-font-style: bold;"/>
+                <ui:Button text="✕" name="CloseEnginesButton" style="font-size: 20px; background-color: transparent; border-width: 0; color: black; -unity-font-style: bold;"/>
+            </ui:VisualElement>
+            <ui:Label text="Разрабатывайте собственные двигатели и улучшайте их. Бонусы применяются ко всем машинам, использующим этот двигатель." style="color: #444; font-size: 12px; white-space: normal; margin-bottom: 10px; flex-shrink: 0;"/>
+            <ui:ScrollView style="flex-grow: 1; min-height: 200px;">
+                <ui:VisualElement name="EnginesListContainer" style="flex-direction: column;"/>
+            </ui:ScrollView>
+            <ui:VisualElement style="flex-direction: row; justify-content: flex-end; gap: 8px; margin-top: 10px; flex-shrink: 0;">
+                <ui:Button name="RefreshEnginesButton" text="Обновить" style="background-color: #ccc; color: black; -unity-font-style: bold; padding: 6px 16px;"/>
+                <ui:Button name="CreateEngineButton" text="+ Создать двигатель" style="background-color: #81c784; color: black; -unity-font-style: bold; padding: 6px 16px; margin-right: 8px;"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+
     <!-- Patents -->
-    <ui:VisualElement name="PatentsOverlay" class="overlay">
+    <ui:VisualElement name="PatentsOverlay" class="overlay" style="display: none;">
         <ui:VisualElement style="width: 80%; max-width: 800px; height: 80%; max-height: 700px; background-color: rgb(240,240,240); padding:20px; border-radius:10px; flex-direction:column; border-width: 2px; border-color: #aaa;">
             <ui:VisualElement style="flex-direction:row; justify-content:space-between; margin-bottom:10px; flex-shrink:0;">
                 <ui:Label text="📜 Патентное бюро" style="font-size:20px; color:black; -unity-font-style: bold;"/>
