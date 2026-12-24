@@ -589,37 +589,24 @@ public class TechManager : MonoBehaviour
         DemoManager.Instance?.RegisterTechnologyResearched();
         #endif
 
-        // 🆕 Разблокировка платформы через прямую ссылку (или fallback по имени)
+                // Технология платформы НЕ поднимает currentLevel — она лишь открывает
+        // платформу для разработки в разделе «Платформа». Уровень появляется
+        // после реальной разработки там.
         if (tech.unlockedPlatform != null)
         {
-            if (tech.unlockedPlatform.currentLevel < 1)
-            {
-                tech.unlockedPlatform.currentLevel = 1;
-                ui.ShowNotification($"Платформа «{tech.unlockedPlatform.platformName}» разблокирована!");
-            }
+            ui.ShowNotification($"Платформа «{tech.unlockedPlatform.platformName}» доступна для разработки в разделе «Платформа»!");
         }
-        else if (tech.techName.StartsWith("Разработка "))
+
+        // Разблокировка двигателя — вне ветки платформы, чтобы не зависеть от неё
+        if (tech.unlockedEngine != null)
         {
-            string platformName = tech.techName.Substring("Разработка ".Length).Trim();
-            var platform = PlatformManager.Instance?.GetPlatformByName(platformName);
-            if (platform != null && platform.currentLevel < 1)
+            if (tech.unlockedEngine.currentLevel < 1)
             {
-                platform.currentLevel = 1;
-                ui.ShowNotification($"Платформа «{platformName}» разблокирована!");
-            }
-
-
-
-            // 🆕 Разблокировка двигателя при изучении технологии
-            if (tech.unlockedEngine != null)
-            {
-                if (tech.unlockedEngine.currentLevel < 1)
-                {
-                    tech.unlockedEngine.currentLevel = 1;
-                    ui.ShowNotification($"Двигатель «{tech.unlockedEngine.engineName}» разработан!");
-                }
+                tech.unlockedEngine.currentLevel = 1;
+                ui.ShowNotification($"Двигатель «{tech.unlockedEngine.engineName}» разработан!");
             }
         }
+
 
         string techName = tech.techName;
         for (int i = 0; i < tuningParamNames.Length; i++)
@@ -841,6 +828,30 @@ public class TechManager : MonoBehaviour
         demand.UpdateDemand();
     }
 
+
+    /// <summary>
+/// Платформа открыта для разработки, если исследована технология,
+/// которая её разблокирует (по прямой ссылке или по имени).
+/// </summary>
+        public bool IsPlatformUnlocked(Platform platform)
+    {
+        if (platform == null || technologies == null) return false;
+
+        foreach (var tech in technologies)
+        {
+            if (tech == null || !tech.isResearched) continue;
+            if (tech.unlockedPlatform == platform) return true;
+
+            // Fallback для ассетов, где ссылка не проставлена: по имени технологии
+            if (tech.techName.StartsWith("Разработка ") &&
+                tech.unlockedPlatform == null &&
+                tech.techName.Substring("Разработка ".Length).Trim() == platform.platformName)
+                return true;
+        }
+        return false;
+    }
+
+
     public bool IsCarUpgradeUnlocked()
     {
         string upgradeTechName = CarCompanyManager.Instance.CarUpgradeTechName;
@@ -959,23 +970,36 @@ public class TechManager : MonoBehaviour
             BuildAvailableCars();
 
         if (data.carLevels != null && startCars != null)
+{
+    // Имена машин, для которых в сейве есть клоны: у базовой такие уровни
+    // могли быть перезаписаны багом старой загрузки — восстанавливаем 0.
+    HashSet<string> cloneNames = data.createdCarsData != null
+        ? new HashSet<string>(data.createdCarsData.Select(cc => cc.carName))
+        : new HashSet<string>();
+
+    HashSet<string> applied = new HashSet<string>();
+    foreach (CarLevelData lvl in data.carLevels)
+    {
+        // Первая запись для имени — состояние базовой машины. Остальные
+        // (от клонов в старых сейвах) пропускаем: клоны восстановятся через createdCarsData.
+        if (!applied.Add(lvl.carName)) continue;
+
+        CarBlueprint car = startCars.FirstOrDefault(c => c != null && c.carName == lvl.carName);
+        if (car != null)
         {
-            foreach (CarLevelData lvl in data.carLevels)
-            {
-                CarBlueprint car = startCars.FirstOrDefault(c => c != null && c.carName == lvl.carName);
-                if (car != null)
-                {
-                    car.currentLevel = lvl.currentLevel;
-                    car.currentPower = lvl.currentPower;
-                    car.currentEconomy = lvl.currentEconomy;
-                    car.currentDesign = lvl.currentDesign;
-                    car.currentSafety = lvl.currentSafety;
-                    car.bodyColor = new Color(lvl.bodyColorR, lvl.bodyColorG, lvl.bodyColorB);
-                    car.hasTint = lvl.hasTint;
-                }
-            }
-            BuildAvailableCars();
+            car.currentLevel = cloneNames.Contains(lvl.carName) ? 0 : lvl.currentLevel;
+            car.currentPower = lvl.currentPower;
+            car.currentEconomy = lvl.currentEconomy;
+            car.currentDesign = lvl.currentDesign;
+            car.currentSafety = lvl.currentSafety;
+            car.bodyColor = new Color(lvl.bodyColorR, lvl.bodyColorG, lvl.bodyColorB);
+            car.hasTint = lvl.hasTint;
         }
+    }
+    BuildAvailableCars();
+}
+
+
 
         economy.RecalculateModifiers(technologies);
         ui.CreateTechTree(technologies.ToList(), economy.TechCostMultiplier);
@@ -1006,25 +1030,34 @@ public class TechManager : MonoBehaviour
         }
         data.researchedTechNames = researched.ToArray();
 
-        data.carLevels = new List<CarLevelData>();
+                data.carLevels = new List<CarLevelData>();
         List<CarBlueprint> allCars = GetAllPossibleCars();
+        HashSet<CarBlueprint> cloneSet = new HashSet<CarBlueprint>(createdCars);
+        HashSet<string> writtenNames = new HashSet<string>();
+
         foreach (CarBlueprint car in allCars)
-            if (car != null)
-                data.carLevels.Add(new CarLevelData
-                {
-                    carName = car.carName,
-                    currentLevel = car.currentLevel,
-                    currentPower = car.currentPower,
-                    currentEconomy = car.currentEconomy,
-                    currentDesign = car.currentDesign,
-                    currentSafety = car.currentSafety,
-                    bodyColorR = car.bodyColor.r,
-                    bodyColorG = car.bodyColor.g,
-                    bodyColorB = car.bodyColor.b,
-                    hasTint = car.hasTint
-                });
+        {
+            if (car == null) continue;
+            if (cloneSet.Contains(car)) continue;            // клоны сохраняются через createdCarsData
+            if (!writtenNames.Add(car.carName)) continue;    // одна запись на имя — страховка от дублей
+
+            data.carLevels.Add(new CarLevelData
+            {
+                carName = car.carName,
+                currentLevel = car.currentLevel,
+                currentPower = car.currentPower,
+                currentEconomy = car.currentEconomy,
+                currentDesign = car.currentDesign,
+                currentSafety = car.currentSafety,
+                bodyColorR = car.bodyColor.r,
+                bodyColorG = car.bodyColor.g,
+                bodyColorB = car.bodyColor.b,
+                hasTint = car.hasTint
+            });
+        }
 
         data.createdCarsData = GetCreatedCarsData();
+
     }
 
     public List<CarBlueprintSaveData> GetCreatedCarsData()
@@ -1074,10 +1107,10 @@ public class TechManager : MonoBehaviour
             newCar.currentEconomy = data.currentEconomy;
             newCar.currentDesign = data.currentDesign;
             newCar.currentSafety = data.currentSafety;
-            if (newCar.levels != null && newCar.currentLevel >= 0 && newCar.currentLevel < newCar.levels.Length)
-                newCar.levels[newCar.currentLevel].demandMultiplier = data.demandMultiplier;
-            else
-                newCar.demandMultiplier = data.demandMultiplier;
+                        // Пишем в поле экземпляра, а не в общий levels[..] —
+            // иначе спрос одного уровня перезаписывается у всех клонов сразу.
+            newCar.demandMultiplier = data.demandMultiplier;
+
             newCar.bodyColor = new Color(data.bodyColorR, data.bodyColorG, data.bodyColorB);
             newCar.hasTint = data.hasTint;
             createdCars.Add(newCar);

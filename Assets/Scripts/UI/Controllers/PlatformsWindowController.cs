@@ -106,47 +106,62 @@ public class PlatformsWindowController : WindowController
                 actions.Add(accelBtn);
             }
         }
-        else if (platform.currentLevel < platform.maxLevel)
+                else if (platform.currentLevel < platform.maxLevel)
         {
-            int cost = platform.NextLevelCost;
+            bool techUnlocked = manager.IsPlatformTechUnlocked(platform);
 
-            // ⚡ Быстро за деньги
-            var fastBtn = new Button(() =>
+            if (!techUnlocked)
             {
-                if (manager.TryDevelopPlatform(platform)) Refresh();
-            });
-            fastBtn.text = platform.currentLevel == 0
-                ? $"⚡ Разработать (${cost})"
-                : $"⚡ Улучшить (${cost})";
-            fastBtn.style.marginRight = 6;
-            fastBtn.style.marginBottom = 4;
-            fastBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
-            fastBtn.style.color = Color.black;
-            fastBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
-            actions.Add(fastBtn);
+                var lockLabel = new Label($"🔒 Требуется технология «Разработка {platform.platformName}»");
+                lockLabel.style.fontSize = 12;
+                lockLabel.style.color = new Color(0.8f, 0.6f, 0.2f);
+                lockLabel.style.marginRight = 10;
+                lockLabel.style.marginBottom = 4;
+                actions.Add(lockLabel);
+            }
+            else
+            {
+                int cost = platform.NextLevelCost;
 
-            // 🔬 Медленно (бесплатно)
-            if (dept != null)
-            {
-                int months = platform.GetMonthsForNextLevel();
-                var eco = CarCompanyManager.Instance?.EconomyManager;
-                if (eco != null && eco.EngineerCount > 0)
+                // ⚡ Быстро за деньги
+                var fastBtn = new Button(() =>
                 {
-                    int red = eco.EngineerCount / Mathf.Max(1, dept.engineersPerMonthDiscount);
-                    months = Mathf.Max(1, months - red);
-                }
-                var slowBtn = new Button(() =>
-                {
-                    if (dept.TryStartPlatformProject(platform)) Refresh();
+                    if (manager.TryDevelopPlatform(platform)) Refresh();
                 });
-                slowBtn.text = $"🔬 Разработка ({months} мес.)";
-                slowBtn.style.marginBottom = 4;
-                slowBtn.style.backgroundColor = new Color(0.4f, 0.6f, 0.9f);
-                slowBtn.style.color = Color.white;
-                slowBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
-                actions.Add(slowBtn);
+                fastBtn.text = platform.currentLevel == 0
+                    ? $"⚡ Разработать (${cost})"
+                    : $"⚡ Улучшить (${cost})";
+                fastBtn.style.marginRight = 6;
+                fastBtn.style.marginBottom = 4;
+                fastBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
+                fastBtn.style.color = Color.black;
+                fastBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                actions.Add(fastBtn);
+
+                // 🔬 Медленно (бесплатно)
+                if (dept != null)
+                {
+                    int months = platform.GetMonthsForNextLevel();
+                    var eco = CarCompanyManager.Instance?.EconomyManager;
+                    if (eco != null && eco.EngineerCount > 0)
+                    {
+                        int red = eco.EngineerCount / Mathf.Max(1, dept.engineersPerMonthDiscount);
+                        months = Mathf.Max(1, months - red);
+                    }
+                    var slowBtn = new Button(() =>
+                    {
+                        if (dept.TryStartPlatformProject(platform)) Refresh();
+                    });
+                    slowBtn.text = $"🔬 Разработка ({months} мес.)";
+                    slowBtn.style.marginBottom = 4;
+                    slowBtn.style.backgroundColor = new Color(0.4f, 0.6f, 0.9f);
+                    slowBtn.style.color = Color.white;
+                    slowBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    actions.Add(slowBtn);
+                }
             }
         }
+
         else
         {
             var maxLabel = new Label("Максимальный уровень");

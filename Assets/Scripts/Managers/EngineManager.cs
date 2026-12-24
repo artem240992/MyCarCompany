@@ -19,6 +19,13 @@ public class EngineManager : MonoBehaviour
         else { Destroy(gameObject); return; }
     }
 
+    /// <summary>Двигатели, доступные для установки в машину: только разработанные (уровень ≥ 1).</summary>
+    public List<EngineDesign> GetDevelopedEngines()
+    {
+        return GetAllEngines().Where(e => e != null && e.isDeveloped).ToList();
+    }
+
+
     // ========== ПОИСК ==========
     public EngineDesign GetEngineByName(string engineName)
     {

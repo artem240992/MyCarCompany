@@ -90,11 +90,19 @@ public class PlatformManager : MonoBehaviour
     /// <summary>
     /// Проверяет, разблокирована ли технология платформы.
     /// </summary>
+        /// <summary>Проверяет, изучена ли технология, открывающая платформу для разработки.</summary>
+        /// 
+    /// <summary>Строгая проверка технологии платформы. Отключается только в EditMode-тестах.</summary>
+    public static bool StrictTechChecks = true;
     public bool IsPlatformTechUnlocked(Platform platform)
     {
         if (platform == null) return false;
-        return platform.isDeveloped;
+        if (!StrictTechChecks) return true;
+
+        var tech = CarCompanyManager.Instance?.TechManager;
+        return tech != null && tech.IsPlatformUnlocked(platform);
     }
+
 
     public bool IsPlatformTechUnlocked(string platformName)
     {
@@ -122,6 +130,14 @@ public class PlatformManager : MonoBehaviour
                 $"Платформа «{platform.platformName}» уже в разработке — используйте «Ускорить»");
             return false;
         }
+
+                if (!IsPlatformTechUnlocked(platform))
+        {
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Платформа «{platform.platformName}» не открыта: изучите технологию «Разработка {platform.platformName}»");
+            return false;
+        }
+
 
         if (platform == null || platform.currentLevel >= platform.maxLevel) return false;
 
@@ -237,4 +253,30 @@ public class PlatformManager : MonoBehaviour
         CarCompanyManager.Instance?.DemandManager?.UpdateDemand();
         return car;
     }
+
+
+    public void FillSaveData(SaveData data)
+{
+    data.platformLevels = new List<PlatformSaveData>();
+    foreach (var p in allPlatforms)                       // ← имя поля со списком платформ
+    {
+        if (p == null) continue;
+        data.platformLevels.Add(new PlatformSaveData
+        {
+            platformName = p.platformName,
+            currentLevel = p.currentLevel
+        });
+    }
+}
+
+public void LoadFromSave(SaveData data)
+{
+    if (data.platformLevels == null) return;
+    foreach (var s in data.platformLevels)
+    {
+        var p = GetPlatformByName(s.platformName);
+        if (p != null) p.currentLevel = s.currentLevel;
+    }
+}
+
 }

@@ -12,9 +12,14 @@ public class InnovationDepartmentTests
     [SetUp]
     public void SetUp()
     {
+        // EditMode-тесты идут без игровой сцены: менеджеры-синглтоны отсутствуют.
+        // Ослабляем проверки, зависящие от них, — только для этого фикстуры.
+        PlatformManager.StrictTechChecks = false;
+
         _go = new GameObject("InnovationTest");
         _dept = _go.AddComponent<InnovationDepartment>();
         _dept.maxConcurrentProjects = 3;
+        _dept.requireScientists = false;
 
         _engine = ScriptableObject.CreateInstance<EngineDesign>();
         _engine.engineName = "TestEngine";
@@ -40,6 +45,9 @@ public class InnovationDepartmentTests
     [TearDown]
     public void TearDown()
     {
+        // Возвращаем строгий режим до уничтожения фикстуры, чтобы не протечь в другие тесты
+        PlatformManager.StrictTechChecks = true;
+
         if (_engine != null) Object.DestroyImmediate(_engine);
         if (_platform != null) Object.DestroyImmediate(_platform);
         if (_go != null) Object.DestroyImmediate(_go);

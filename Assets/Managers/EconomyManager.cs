@@ -196,9 +196,15 @@ public class EconomyManager : MonoBehaviour
         if (Money < amount) return false;
         Money -= amount;
         yearlyExpenses += amount;
+
+        // 🆕 Хук аудита для автотестов: фиксируем фактическое списание
+        FinancialAudit.LastSpend = amount;
+        FinancialAudit.HasSpend = true;
+
         OnMoneyChanged?.Invoke();
         return true;
     }
+
 
     public void AddReputation(int amount)
     {
@@ -227,9 +233,27 @@ public class EconomyManager : MonoBehaviour
         PassiveIncome = (ConveyorLevel * 0.5f) + (EngineerCount * 0.3f);
     }
 
-    public void BuyConveyorUpgrade()
+        
+        /// <summary>
+    /// Единая цена улучшения конвейера. Используется и в UI, и при списании —
+    /// чтобы надпись на кнопке и реальное списание никогда не расходились.
+    /// </summary>
+    public int GetConveyorUpgradeCost()
     {
-        int cost = Mathf.RoundToInt((15 + ConveyorLevel * 8) * CostMultiplier * basePriceMultiplier);
+        return Mathf.RoundToInt((15 + ConveyorLevel * 8) * CostMultiplier * basePriceMultiplier);
+    }
+
+    /// <summary>Единая цена пакета деталей.</summary>
+    public int GetBuyPartsCost()
+    {
+        return Mathf.RoundToInt(100 * CostMultiplier * basePriceMultiplier);
+    }
+    
+        
+    
+        public void BuyConveyorUpgrade()
+    {
+        int cost = GetConveyorUpgradeCost();
         if (SpendMoney(cost))
         {
             ConveyorLevel++;
@@ -242,6 +266,8 @@ public class EconomyManager : MonoBehaviour
             CarCompanyManager.Instance?.UIManager?.ShowNotification($"Не хватает денег для улучшения конвейера (нужно ${cost})");
         }
     }
+
+
 
 
 

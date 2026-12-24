@@ -50,6 +50,7 @@ public class SaveLoadManager : MonoBehaviour
         // ---- Менеджеры (FillSaveData = записать в data) ----
         InternationalManager.Instance?.FillSaveData(data);
         IPManager.Instance?.FillSaveData(data);
+        PlatformManager.Instance?.FillSaveData(data);
 
         CarCompanyManager.Instance.EconomyManager.FillSaveData(data);
         CarCompanyManager.Instance.TechManager.FillSaveData(data);
@@ -89,7 +90,7 @@ public class SaveLoadManager : MonoBehaviour
         Debug.Log($"Игра сохранена в слот {slot} ({GetSavePath(slot)})");
     }
 
-    public void LoadGame(int slot = -1)
+        public void LoadGame(int slot = -1)
     {
         if (DemoManager.IsDemoBuild)
         {
@@ -128,10 +129,15 @@ public class SaveLoadManager : MonoBehaviour
 
         currentSaveData = data;
 
+        // ---- ПОРЯДОК ВАЖЕН: базовые менеджеры → двигатели → платформы → машины ----
+        // Двигатели загружаются ДО машин: LoadCreatedCars привязывает engineDesign
+        // по имени через EngineManager.GetEngineByName — на момент вызова
+        // созданные игроком двигатели должны уже существовать.
         InternationalManager.Instance?.LoadFromSave(data);
         IPManager.Instance?.LoadFromSave(data);
         CarCompanyManager.Instance?.CompetitorManager?.LoadFromSave(data);
         CarCompanyManager.Instance?.EconomyManager?.LoadFromSave(data);
+        EngineManager.Instance?.LoadFromSave(data);          // 🆕 раньше TechManager
         CarCompanyManager.Instance?.TechManager?.LoadFromSave(data);
         if (GameTimeManager.Instance != null)
             GameTimeManager.Instance.LoadFromSave(data.currentMonth, data.currentYear);
@@ -143,12 +149,14 @@ public class SaveLoadManager : MonoBehaviour
         CarCompanyManager.Instance?.PartsMarketManager?.LoadFromSave(data);
         CarCompanyManager.Instance?.CustomerManager?.LoadFromSave(data);
         MarketingManager.Instance?.LoadFromSave(data);
+        PlatformManager.Instance?.LoadFromSave(data);
 
         // ---- ЗАГРУЗКА НОВЫХ ДАННЫХ ----
+        // Инновации — после PlatformManager и EngineManager: завершение проектов
+        // ищет цели по имени через GetPlatformByName / GetEngineByName.
         LoanManager.Instance?.LoadFromSave(data);
         InvestmentManager.Instance?.LoadFromSave(data);
-        InnovationDepartment.Instance?.LoadFromSave(data);   // 🆕
-        EngineManager.Instance?.LoadFromSave(data);
+        InnovationDepartment.Instance?.LoadFromSave(data);
 
         var ui = CarCompanyManager.Instance?.UIManager;
         if (ui != null)
@@ -172,6 +180,7 @@ public class SaveLoadManager : MonoBehaviour
 
         Debug.Log($"Игра загружена из слота {slot}");
     }
+
 
     public void NewGame()
     {

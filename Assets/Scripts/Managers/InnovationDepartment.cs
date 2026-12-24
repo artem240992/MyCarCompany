@@ -17,6 +17,9 @@ public class InnovationDepartment : MonoBehaviour
     [Tooltip("Сколько проектов можно вести одновременно")]
     public int maxConcurrentProjects = 3;
 
+    [Tooltip("Требовать учёных для бесплатной разработки (отключать только в тестах)")]
+    public bool requireScientists = true;
+
     [Tooltip("За каждые N инженеров — минус 1 месяц к сроку")]
     public int engineersPerMonthDiscount = 3;
 
@@ -54,13 +57,16 @@ public class InnovationDepartment : MonoBehaviour
             return false;
         }
 
-        // 🆕 Нужны учёные
-        var eco = CarCompanyManager.Instance?.EconomyManager;
-        if (eco == null || eco.ScientistCount <= 0)
+        // 🆕 Нужны учёные (отключается флагом в EditMode-тестах)
+        if (requireScientists)
         {
-            CarCompanyManager.Instance?.UIManager?.ShowNotification(
-                "🔬 Нужен хотя бы 1 учёный в отделе кадров для бесплатной разработки!");
-            return false;
+            var eco = CarCompanyManager.Instance?.EconomyManager;
+            if (eco == null || eco.ScientistCount <= 0)
+            {
+                CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                    "🔬 Нужен хотя бы 1 учёный в отделе кадров для бесплатной разработки!");
+                return false;
+            }
         }
 
         int months = engine.GetMonthsForNextLevel();
@@ -85,6 +91,21 @@ public class InnovationDepartment : MonoBehaviour
     {
         if (platform == null || platform.currentLevel >= platform.maxLevel) return false;
         if (IsInDevelopment(platform)) return false;
+
+        // Платформа должна быть открыта технологией «Разработка X»
+        // (в EditMode-тестах проверка отключается флагом)
+        if (PlatformManager.StrictTechChecks)
+        {
+            var pm = PlatformManager.Instance;
+            if (pm == null || !pm.IsPlatformTechUnlocked(platform))
+            {
+                CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                    $"Сначала изучите технологию «Разработка {platform.platformName}»!");
+                return false;
+            }
+        }
+
+
         if (activeProjects.Count >= maxConcurrentProjects)
         {
             CarCompanyManager.Instance?.UIManager?.ShowNotification(
@@ -92,13 +113,16 @@ public class InnovationDepartment : MonoBehaviour
             return false;
         }
 
-        // 🆕 Нужны учёные
-        var eco = CarCompanyManager.Instance?.EconomyManager;
-        if (eco == null || eco.ScientistCount <= 0)
+        // 🆕 Нужны учёные (отключается флагом в EditMode-тестах)
+        if (requireScientists)
         {
-            CarCompanyManager.Instance?.UIManager?.ShowNotification(
-                "🔬 Нужен хотя бы 1 учёный в отделе кадров для бесплатной разработки!");
-            return false;
+            var eco = CarCompanyManager.Instance?.EconomyManager;
+            if (eco == null || eco.ScientistCount <= 0)
+            {
+                CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                    "🔬 Нужен хотя бы 1 учёный в отделе кадров для бесплатной разработки!");
+                return false;
+            }
         }
 
         int months = platform.GetMonthsForNextLevel();
@@ -136,6 +160,19 @@ public class InnovationDepartment : MonoBehaviour
     public bool TryAccelerateProject(InnovationProject project)
     {
         if (project == null || !activeProjects.Contains(project)) return false;
+
+        // Обход через ускорение закрыт: платформа должна быть открыта технологией.
+        // Проверка ДО оплаты — иначе при отказе деньги снимаются зря.
+        if (project.type == InnovationProjectType.Platform)
+        {
+            var platformToCheck = PlatformManager.Instance?.GetPlatformByName(project.targetName);
+            if (platformToCheck != null && !PlatformManager.Instance.IsPlatformTechUnlocked(platformToCheck))
+            {
+                CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                    $"Для ускорения разработки «{platformToCheck.platformName}» нужна технология «Разработка {platformToCheck.platformName}»");
+                return false;
+            }
+        }
 
         var eco = CarCompanyManager.Instance?.EconomyManager;
         if (eco == null) return false;
@@ -255,11 +292,27 @@ public class InnovationDepartment : MonoBehaviour
             var platform = PlatformManager.Instance?.GetPlatformByName(proj.targetName);
             if (platform != null)
             {
+                // Страховка: без технологии платформа не завершается.
+                // Проект «зависает» на 1 месяце до изучения технологии.
+                                if (PlatformManager.StrictTechChecks)
+                {
+                    var pm = PlatformManager.Instance;
+                    if (pm == null || !pm.IsPlatformTechUnlocked(platform))
+                    {
+                        proj.monthsRemaining = 1;
+                        CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                            $"⏸ Разработка «{platform.platformName}» приостановлена: нужна технология «Разработка {platform.platformName}»");
+                        return;
+                    }
+                }
+
+
                 platform.currentLevel = Mathf.Min(platform.currentLevel + 1, platform.maxLevel);
                 CarCompanyManager.Instance?.UIManager?.ShowNotification(
                     $"✅ Платформа «{platform.platformName}» готова (ур. {platform.currentLevel})!");
             }
         }
+
         CarCompanyManager.Instance?.DemandManager?.UpdateDemand();
     }
 

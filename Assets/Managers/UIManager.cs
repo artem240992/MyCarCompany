@@ -1482,14 +1482,16 @@ ThemeManager.ApplyTo(root);
         engineTitle.style.marginRight = 10;
         engineSection.Add(engineTitle);
 
+                // Все разработанные двигатели: ассеты + созданные игроком
         List<string> engineChoices = new List<string> { "Стандартный" };
-        if (EngineManager.Instance != null && EngineManager.Instance.allEngines != null)
-        {
-            foreach (var eng in EngineManager.Instance.allEngines)
-                if (eng != null && eng.isDeveloped)
-                    engineChoices.Add(eng.engineName);
-        }
+        var developedEngines = EngineManager.Instance != null
+            ? EngineManager.Instance.GetDevelopedEngines()
+            : new List<EngineDesign>();
+        foreach (var eng in developedEngines)
+            engineChoices.Add(eng.engineName);
 
+        // Текущий двигатель машины: если его нет в списке (напр., не разработан),
+        // показываем «Стандартный», но саму привязку не сбрасываем
         int currentIdx = 0;
         if (car.engineDesign != null)
         {
@@ -1505,6 +1507,7 @@ ThemeManager.ApplyTo(root);
                 car.engineDesign = null;
             else
                 car.engineDesign = EngineManager.Instance?.GetEngineByName(evt.newValue);
+
             UpdateCarCards();
             var s = CalculateCurrentStats(car);
             var c = carConfiguratorOverlay.Q<Label>("ConfigCostLabel");
@@ -1516,6 +1519,7 @@ ThemeManager.ApplyTo(root);
         engineSection.Add(engineDropdown);
 
         carConfiguratorContainer.Add(engineSection);
+
 
         // --- БЛОК: Коробка и Комплектация ---
         if (car.recipe != null)
@@ -2691,16 +2695,19 @@ ThemeManager.ApplyTo(root);
 
         if (buyConveyorButton != null)
         {
-            int cost = Mathf.RoundToInt((10 + economy.ConveyorLevel * 5) * economy.CostMultiplier);
+            int cost = economy != null ? economy.GetConveyorUpgradeCost() : 0;
             buyConveyorButton.text = $"Улучшить конвейер (${cost})";
         }
 
         if (buyPartsButton != null)
         {
-            int cost = Mathf.RoundToInt(100 * economy.CostMultiplier);
+            int cost = economy != null ? economy.GetBuyPartsCost() : 0;
             buyPartsButton.text = $"Купить детали (${cost})";
         }
     }
+
+
+
 
     public void UpdateEventUI(string eventText, float multiplier)
     {
@@ -2777,6 +2784,7 @@ ThemeManager.ApplyTo(root);
 
     public void ShowNotification(string message)
     {
+        FinancialAudit.LastNotification = message ?? "";
         if (notificationContainer == null) return;
         Label notificationLabel = new Label();
         notificationLabel.text = message;
@@ -3273,144 +3281,151 @@ ThemeManager.ApplyTo(root);
         }
     }
 
-        public void UpdateCarCards()
+    public void UpdateCarCards()
+{
+    bool upgradeUnlocked = tech.IsCarUpgradeUnlocked();
+
+    foreach (var cardData in carCards)
     {
-        bool upgradeUnlocked = tech.IsCarUpgradeUnlocked();
+        if (cardData.car == null) continue;
+        CarBlueprint car = cardData.car;
 
-        foreach (var cardData in carCards)
+        // ---- Расчёт себестоимости и ЕДИНОЙ цены ----
+        var stats = CalculateCurrentStats(car);
+        float productionCost = stats.cost;
+        int modPrice = (int)stats.price;                  // единая цена для всей карточки
+        float taxRate = economy.GetTaxRate(car);
+        double profitBeforeTax = modPrice - productionCost;
+        double finalProfit = profitBeforeTax * (1.0 - taxRate);   // считаем сами от той же цены
+
+        // Диагностика: если расчётная цена и сохранённая разошлись — сообщим в Console
+        if (Mathf.Abs(stats.price - car.currentPrice) > 1f)
+            Debug.LogWarning($"[CarCard] {car.carName}: stats.price={stats.price:F0} ≠ currentPrice={car.currentPrice:F0}");
+
+        // Скидка от платформы (только для отображения в интерфейсе)
+        float platformDiscount = 0f;
+        if (car.platform != null && car.platform.isDeveloped && PlatformManager.Instance != null)
         {
-            if (cardData.car == null) continue;
-            CarBlueprint car = cardData.car;
+            platformDiscount = PlatformManager.Instance.GetPlatformDiscount(car);
+        }
 
-           // ---- Расчёт себестоимости ----
-            var stats = CalculateCurrentStats(car);
-            float productionCost = stats.cost;
-            int modPrice = (int)stats.price;
-            double finalProfit = stats.profit;
-            float taxRate = economy.GetTaxRate(car);
-            double profitBeforeTax = modPrice - productionCost; // Добавлено для тултипа
+        // Записываем итоговую стоимость в сам Blueprint
+        car.finalAssemblyCostWithOptions = Mathf.RoundToInt(productionCost);
 
-            // Скидка от платформы (только для отображения в интерфейсе)
-            float platformDiscount = 0f;
-            if (car.platform != null && car.platform.isDeveloped && PlatformManager.Instance != null)
+        // ---- Платформа ----
+        if (cardData.platformLabel != null)
+        {
+            if (car.platform == null)
             {
-                platformDiscount = PlatformManager.Instance.GetPlatformDiscount(car);
+                cardData.platformLabel.text = "Платформа: не привязана";
+                cardData.platformLabel.style.color = new Color(0.6f, 0.6f, 0.6f);
             }
-            
-            // Записываем итоговую стоимость в сам Blueprint
-            car.finalAssemblyCostWithOptions = Mathf.RoundToInt(productionCost);
-
-            // ---- Платформа ----
-            if (cardData.platformLabel != null)
+            else
             {
-                if (car.platform == null)
+                string platformName = car.platform.platformName;
+                bool isDeveloped = car.platform.isDeveloped;
+                if (isDeveloped)
                 {
-                    cardData.platformLabel.text = "Платформа: не привязана";
-                    cardData.platformLabel.style.color = new Color(0.6f, 0.6f, 0.6f);
+                    cardData.platformLabel.text = $"🛠️ Платформа: {platformName} ✅";
+                    cardData.platformLabel.style.color = new Color(0.56f, 0.93f, 0.56f);
                 }
                 else
                 {
-                    string platformName = car.platform.platformName;
-                    bool isDeveloped = car.platform.isDeveloped;
-                    if (isDeveloped)
-                    {
-                        cardData.platformLabel.text = $"🛠️ Платформа: {platformName} ✅";
-                        cardData.platformLabel.style.color = new Color(0.56f, 0.93f, 0.56f);
-                    }
-                    else
-                    {
-                        cardData.platformLabel.text = $"🛠️ Платформа: {platformName} (в разработке)";
-                        cardData.platformLabel.style.color = Color.yellow;
-                    }
+                    cardData.platformLabel.text = $"🛠️ Платформа: {platformName} (в разработке)";
+                    cardData.platformLabel.style.color = Color.yellow;
                 }
-            }
-
-            // ---- Обновление информации о контрактах ----
-            if (cardData.contractMatchLabel != null)
-            {
-                if (ContractManager.Instance != null)
-                {
-                    var matches = ContractManager.Instance.GetMatchingContracts(car);
-                    if (matches.Count > 0)
-                    {
-                        List<string> titles = new List<string>();
-                        bool hasActive = false;
-                        foreach (var m in matches)
-                        {
-                            if (m.isAccepted) hasActive = true;
-                            titles.Add($"{m.title}{(m.isAccepted ? " (выполняется)" : "")}");
-                        }
-                        cardData.contractMatchLabel.text = $"📋 Контракты: {string.Join(", ", titles)}";
-                        cardData.contractMatchLabel.style.color = hasActive ? new Color(0.56f, 0.93f, 0.56f) : new Color(1f, 0.8f, 0.2f); 
-                    }
-                    else
-                    {
-                        cardData.contractMatchLabel.text = "📋 Нет подходящих контрактов";
-                        cardData.contractMatchLabel.style.color = isDarkTheme ? new Color(0.5f, 0.5f, 0.5f) : new Color(0.6f, 0.6f, 0.6f);
-                    }
-                }
-            }
-
-            // ---- Обновление рейтинга ----
-            if (cardData.ratingLabel != null)
-            {
-                float rating = car.CalculateRating(economy.TotalPriceModifier);
-                cardData.ratingLabel.text = $"★ {rating:F1}";
-                if (rating >= 8f) cardData.ratingLabel.style.color = new Color(0.2f, 0.9f, 0.2f);
-                else if (rating >= 5f) cardData.ratingLabel.style.color = new Color(1f, 0.8f, 0.2f);
-                else cardData.ratingLabel.style.color = new Color(1f, 0.3f, 0.3f);
-            }
-
-            // Обновляем количество на складе
-            if (cardData.stockLabel != null)
-                cardData.stockLabel.text = $"На складе: {WarehouseManager.Instance.GetCarCount(car)}";
-
-            // Обновляем прибыль
-            if (cardData.profitLabel != null)
-            {
-                cardData.profitLabel.text = $"{finalProfit:F0}";
-                cardData.profitLabel.style.color = finalProfit > 0 ? new Color(0.56f, 0.93f, 0.56f) : new Color(1f, 0.42f, 0.42f);
-                cardData.profitLabel.tooltip = $"Цена: {modPrice:F0}\nСебестоимость: {productionCost:F0}\nНалог: {profitBeforeTax * taxRate:F0}\nПрибыль: {finalProfit:F0}";
-            }
-
-            // Спрос
-            float demandValue = car.CurrentDemandMultiplier;
-            if (cardData.demandLabel != null)
-            {
-                cardData.demandLabel.text = $"{demandValue:F1}x";
-                cardData.demandLabel.style.color = demandValue > 1.2f ? new Color(0.1f, 0.6f, 0.1f) : (demandValue < 0.8f ? new Color(0.8f, 0.1f, 0.1f) : new Color(0.6f, 0.4f, 0.0f));
-            }
-
-            // Кнопка улучшения
-            if (cardData.upgradeButton != null)
-            {
-                bool hasHigherLevel = carCards.Any(cd => cd.car != car && cd.car.carName == car.carName && cd.car.currentLevel > car.currentLevel);
-                bool canUpgrade = !hasHigherLevel && (car.levels != null && car.levels.Length > 0 && car.currentLevel < car.levels.Length) && upgradeUnlocked;
-                cardData.upgradeButton.SetEnabled(canUpgrade);
-                cardData.upgradeButton.text = canUpgrade ? "Улучшить" : "Макс. ур.";
-            }
-
-            // Налог
-            if (cardData.taxRateLabel != null)
-                cardData.taxRateLabel.text = $"{taxRate:P0}";
-
-            // Цена
-            if (cardData.detailsLabel != null)
-            {
-                int currentModCost = Mathf.RoundToInt(productionCost);
-                string costSuffix = platformDiscount > 0f ? $" (🛠️-{platformDiscount * 100:F0}%)" : "";
-                cardData.detailsLabel.text = $"${currentModCost}{costSuffix}";
-            }
-
-            if (cardData.priceLabel != null)
-            {
-                cardData.priceLabel.text = $"${car.currentPrice}";
             }
         }
 
-        UpdateWarehouseLabels();
-        UpdateProductionButtonsState();
+        // ---- Обновление информации о контрактах ----
+        if (cardData.contractMatchLabel != null)
+        {
+            if (ContractManager.Instance != null)
+            {
+                var matches = ContractManager.Instance.GetMatchingContracts(car);
+                if (matches.Count > 0)
+                {
+                    List<string> titles = new List<string>();
+                    bool hasActive = false;
+                    foreach (var m in matches)
+                    {
+                        if (m.isAccepted) hasActive = true;
+                        titles.Add($"{m.title}{(m.isAccepted ? " (выполняется)" : "")}");
+                    }
+                    cardData.contractMatchLabel.text = $"📋 Контракты: {string.Join(", ", titles)}";
+                    cardData.contractMatchLabel.style.color = hasActive ? new Color(0.56f, 0.93f, 0.56f) : new Color(1f, 0.8f, 0.2f);
+                }
+                else
+                {
+                    cardData.contractMatchLabel.text = "📋 Нет подходящих контрактов";
+                    cardData.contractMatchLabel.style.color = isDarkTheme ? new Color(0.5f, 0.5f, 0.5f) : new Color(0.6f, 0.6f, 0.6f);
+                }
+            }
+        }
+
+        // ---- Обновление рейтинга ----
+        if (cardData.ratingLabel != null)
+        {
+            float rating = car.CalculateRating(economy.TotalPriceModifier);
+            cardData.ratingLabel.text = $"★ {rating:F1}";
+            if (rating >= 8f) cardData.ratingLabel.style.color = new Color(0.2f, 0.9f, 0.2f);
+            else if (rating >= 5f) cardData.ratingLabel.style.color = new Color(1f, 0.8f, 0.2f);
+            else cardData.ratingLabel.style.color = new Color(1f, 0.3f, 0.3f);
+        }
+
+        // Обновляем количество на складе
+        if (cardData.stockLabel != null)
+            cardData.stockLabel.text = $"На складе: {WarehouseManager.Instance.GetCarCount(car)}";
+
+        // Обновляем прибыль
+        if (cardData.profitLabel != null)
+        {
+            cardData.profitLabel.text = $"{finalProfit:F0}";
+            cardData.profitLabel.style.color = finalProfit > 0 ? new Color(0.56f, 0.93f, 0.56f) : new Color(1f, 0.42f, 0.42f);
+            cardData.profitLabel.tooltip = $"Цена: {modPrice:F0}\nСебестоимость: {productionCost:F0}\nНалог: {profitBeforeTax * taxRate:F0}\nПрибыль: {finalProfit:F0}";
+        }
+
+        // Спрос
+        float demandValue = car.CurrentDemandMultiplier;
+        if (cardData.demandLabel != null)
+        {
+            cardData.demandLabel.text = $"{demandValue:F1}x";
+            cardData.demandLabel.style.color = demandValue > 1.2f ? new Color(0.1f, 0.6f, 0.1f) : (demandValue < 0.8f ? new Color(0.8f, 0.1f, 0.1f) : new Color(0.6f, 0.4f, 0.0f));
+        }
+
+        // Кнопка улучшения
+        if (cardData.upgradeButton != null)
+        {
+            bool hasHigherLevel = carCards.Any(cd => cd.car != car && cd.car.carName == car.carName && cd.car.currentLevel > car.currentLevel);
+            bool canUpgrade = !hasHigherLevel && (car.levels != null && car.levels.Length > 0 && car.currentLevel < car.levels.Length) && upgradeUnlocked;
+            cardData.upgradeButton.SetEnabled(canUpgrade);
+            cardData.upgradeButton.text = canUpgrade ? "Улучшить" : "Макс. ур.";
+        }
+
+        // Налог
+        if (cardData.taxRateLabel != null)
+            cardData.taxRateLabel.text = $"{taxRate:P0}";
+
+        // Цена
+        if (cardData.detailsLabel != null)
+        {
+            int currentModCost = Mathf.RoundToInt(productionCost);
+            string costSuffix = platformDiscount > 0f ? $" (🛠️-{platformDiscount * 100:F0}%)" : "";
+            cardData.detailsLabel.text = $"${currentModCost}{costSuffix}";
+        }
+
+        // Цена теперь та же, от которой посчитаны прибыль и налог — карточка самосогласованна
+        if (cardData.priceLabel != null)
+        {
+            cardData.priceLabel.text = $"${modPrice}";
+            cardData.priceLabel.style.color = finalProfit > 0 ? new Color(0.1f, 0.6f, 0.1f) : new Color(0.8f, 0.1f, 0.1f);
+        }
     }
+
+    UpdateWarehouseLabels();
+    UpdateProductionButtonsState();
+}
+
 
 
     // ---- Конкуренты ----
@@ -6049,21 +6064,35 @@ ThemeManager.ApplyTo(root);
             if (platform.currentLevel < platform.maxLevel)
             {
                 int cost = platform.NextLevelCost;
-                var improveBtn = new Button(() =>
+                bool techUnlocked = manager.IsPlatformTechUnlocked(platform);
+                if (techUnlocked)
                 {
-                    if (manager.TryDevelopPlatform(platform))
-                        RefreshPlatformsUI();
-                });
-                improveBtn.text = platform.currentLevel == 0
-                    ? $"Разработать (${cost})"
-                    : $"Улучшить до ур. {platform.currentLevel + 1} (${cost})";
-                improveBtn.style.marginRight = 6;
-                improveBtn.style.marginBottom = 4;
-                improveBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
-                improveBtn.style.color = Color.black;
-                improveBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
-                actions.Add(improveBtn);
+                    var improveBtn = new Button(() =>
+                    {
+                        if (manager.TryDevelopPlatform(platform))
+                            RefreshPlatformsUI();
+                    });
+                    improveBtn.text = platform.currentLevel == 0
+                        ? $"Разработать (${cost})"
+                        : $"Улучшить до ур. {platform.currentLevel + 1} (${cost})";
+                    improveBtn.style.marginRight = 6;
+                    improveBtn.style.marginBottom = 4;
+                    improveBtn.style.backgroundColor = new Color(0.5f, 0.85f, 0.5f);
+                    improveBtn.style.color = Color.black;
+                    improveBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    actions.Add(improveBtn);
+                }
+                else
+                {
+                    var lockLabel = new Label($"🔒 Требуется технология «Разработка {platform.platformName}»");
+                    lockLabel.style.fontSize = 12;
+                    lockLabel.style.color = new Color(0.8f, 0.6f, 0.2f);
+                    lockLabel.style.marginRight = 10;
+                    lockLabel.style.marginBottom = 4;
+                    actions.Add(lockLabel);
+                }
             }
+
             else
             {
                 var maxLabel = new Label("Максимальный уровень");

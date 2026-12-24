@@ -39,7 +39,7 @@ public class DifficultySelectorTests
     public void TearDown()
     {
         // Гасим созданные панели, чтобы они не мутировали состояние между тестами.
-        foreach (var sel in Object.FindObjectsByType<DifficultySelector>(FindObjectsSortMode.None))
+        foreach (var sel in Object.FindObjectsByType<DifficultySelector>())
             Object.DestroyImmediate(sel.gameObject);
 
         // Восстанавливаем окружение.

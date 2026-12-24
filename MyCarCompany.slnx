@@ -3,4 +3,5 @@
   <Project Path="PlatformModelTests.csproj" />
   <Project Path="TutorialInfoEditor.csproj" />
   <Project Path="GameSmokeTests.csproj" />
+  <Project Path="PlayModeTests.csproj" />
 </Solution>

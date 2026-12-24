@@ -1,3 +1,4 @@
+using System;                          // StringComparison, Type, EventBase-параметры
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,104 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+// ==================== ОБЩИЙ СТАРТ ТЕСТА ====================
+// Единый порядок для всех PlayMode-тестов: загрузить сцену,
+// дать менеджерам инициализироваться (30 кадров), закрыть все окна.
+public static class PlayScene
+{
+    public const string GameSceneName = "SampleScene";
+
+    public static IEnumerator LoadGame()
+    {
+        var load = SceneManager.LoadSceneAsync(GameSceneName);
+        if (load == null)
+            Assert.Fail(
+                $"Сцена '{GameSceneName}' не найдена. Проверьте имя файла сцены в Assets/Scenes — " +
+                "оно должно совпадать буква в букву.");
+        yield return load;
+
+        // Даём CarCompanyManager.Start отработать и менеджерам инициализироваться.
+        for (int i = 0; i < 30; i++) yield return null;
+
+        // Только после инициализации закрываем «Что нового» и панель сложности:
+        // раньше их кнопки ещё не построены, позже — могут перехватить клики теста.
+        yield return UiCleanup.CloseAll(
+            UnityEngine.Object.FindAnyObjectByType<UIManager>());
+    }
+}
+
+// ==================== ЗАКРЫТИЕ ОКОН ПЕРЕД ТЕСТОМ ====================
+// «Что нового» и панель сложности открываются сами при старте сцены
+// и могут перехватывать клики/паузить игру. Перед проверками закрываем всё.
+public static class UiCleanup
+{
+    // Имена и тексты кнопок, которыми закрываются окна и панели в этой игре.
+    static readonly string[] CloseMarkers =
+    {
+        "CloseButton", "closeButton", "BtnClose", "btnClose", "Close",
+        "Понятно", "Закрыть", "Продолжить", "Continue", "×"
+    };
+
+    public static IEnumerator CloseAll(UIManager ui, int maxRounds = 10)
+    {
+        if (ui == null) yield break;
+
+        // Панель сложности ставит Time.timeScale = 0 — возвращаем ход времени.
+        Time.timeScale = 1f;
+
+        var doc = ui.GetComponent<UIDocument>();
+        var root = doc != null ? doc.rootVisualElement : null;
+        if (root == null) yield break;
+
+        // Закрываем в несколько заходов: одно окно может открыть следующее.
+        for (int round = 0; round < maxRounds; round++)
+        {
+            bool clickedSomething = false;
+
+            var buttons = root.Query<Button>().ToList();
+            foreach (var b in buttons)
+            {
+                if (b == null || !b.visible) continue;
+                if (!MatchesClose(b)) continue;
+
+                ClickThroughClickable(b);
+                clickedSomething = true;
+                yield return null; // даём окну закрыться и панелям перестроиться
+            }
+
+            if (!clickedSomething) yield break;
+        }
+    }
+
+    static bool MatchesClose(Button b)
+    {
+        string name = b.name ?? "";
+        string text = b.text ?? "";
+        foreach (var marker in CloseMarkers)
+            if (name.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                text.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+        return false;
+    }
+
+    static void ClickThroughClickable(Button b)
+    {
+        var clickable = b.clickable;
+        if (clickable == null) return;
+
+        var type = clickable.GetType();
+        var m = type.GetMethod("Invoke",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
+            null, Type.EmptyTypes, null);
+        if (m == null)
+            m = type.GetMethod("Invoke",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
+                null, new[] { typeof(EventBase) }, null);
+        m?.Invoke(clickable, m.GetParameters().Length == 0 ? null : new object[] { null });
+    }
+}
 
 // ==================== REFLECTION-ХЕЛПЕР ДЛЯ PLAYMODE ====================
 // Копия логики GameReflection из EditMode: PlayMode-сборка не ссылается
@@ -107,39 +206,27 @@ public static class PlayReflection
 // автоматически роняет тест — отдельной проверки не требуется.
 public class GameSmokeTests
 {
-    private const string GameSceneName = "SampleScene";
-
     [UnityTest]
     public IEnumerator MainScene_Loads_AndSimulates30Frames_WithoutErrors()
     {
-        // Загружаем игровую сцену по имени файла (без расширения).
-        // yield return на AsyncOperation сам дожидается завершения загрузки.
-        yield return LoadGameScene();
+        // Загрузка + 30 кадров на инициализацию + закрытие окон — единый старт.
+        yield return PlayScene.LoadGame();
 
-        // Даём менеджерам время на Initialize и пару тактов апдейтов.
+        // Ещё пара тактов апдейтов на живой сцене.
         for (int i = 0; i < 30; i++) yield return null;
     }
 
     [UnityTest]
     public IEnumerator SimulatedMinutes_GameDoesNotThrow()
     {
-        yield return LoadGameScene();
-
         // 600 кадров при Timescale 10 — ловим ошибки, которые вылезают
-        // не при старте, а в процессе симуляции.
+        // не при старте, а в процессе симуляции. Окна уже закрыты,
+        // так что симуляция идёт в «чистой» игре, как у игрока после старта.
+        yield return PlayScene.LoadGame();
+
         Time.timeScale = 10f;
         for (int i = 0; i < 600; i++) yield return null;
         Time.timeScale = 1f;
-    }
-
-    private static IEnumerator LoadGameScene()
-    {
-        var load = SceneManager.LoadSceneAsync(GameSceneName);
-        if (load == null)
-            Assert.Fail(
-                $"Сцена '{GameSceneName}' не найдена. Проверьте имя файла сцены в Assets/Scenes — " +
-                "оно должно совпадать буква в букву.");
-        yield return load;
     }
 }
 
@@ -156,9 +243,7 @@ public class SaveLoadPlayModeTests
     [UnityTest]
     public IEnumerator SaveLoad_FullRoundTrip_OnRunningScene()
     {
-        yield return SceneManager.LoadSceneAsync("SampleScene");
-        // Даём CarCompanyManager.Start отработать и менеджерам инициализироваться.
-        for (int i = 0; i < 30; i++) yield return null;
+        yield return PlayScene.LoadGame();
 
         object ccm, slm, economy;
         if (!GetManagers(out ccm, out slm, out economy)) yield break;
@@ -181,8 +266,7 @@ public class SaveLoadPlayModeTests
     [UnityTest]
     public IEnumerator HasSaveFile_Truthful_AfterRealSave()
     {
-        yield return SceneManager.LoadSceneAsync("SampleScene");
-        for (int i = 0; i < 30; i++) yield return null;
+        yield return PlayScene.LoadGame();   // 🆕 теперь и здесь окна закрыты
 
         object ccm, slm, economy;
         if (!GetManagers(out ccm, out slm, out economy)) yield break;

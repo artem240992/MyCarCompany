@@ -14,6 +14,7 @@ public class SaveData
     public bool tutorialMarketingCompleted;
     public bool tutorialUpgradeCompleted;
     public bool tutorialCompetitorsCompleted;
+    public List<PlatformSaveData> platformLevels;
 
     // ===== Экономика =====
     public double money;
@@ -211,4 +212,12 @@ public class CompetitorSaveData
     public List<string> stolenTechs;
     public List<string> researchedTechs;
     public List<MarketingCampaign> activeCampaigns;
+}
+
+
+[Serializable]
+public class PlatformSaveData
+{
+    public string platformName;
+    public int currentLevel;
 }
