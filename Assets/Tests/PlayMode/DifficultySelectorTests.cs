@@ -74,7 +74,7 @@ public class DifficultySelectorTests
             "При открытой панели игра должна стоять на паузе");
 
         // Канвас построен и перекрывает клики.
-        var canvas = Object.FindFirstObjectByType<Canvas>();
+        var canvas = Object.FindAnyObjectByType<Canvas>();
         Assert.IsNotNull(canvas, "Панель должна создать канвас");
         var group = canvas.GetComponent<CanvasGroup>();
         Assert.IsNotNull(group);
@@ -151,7 +151,7 @@ public class DifficultySelectorTests
             "Панель в режиме «Продолжить» не должна ставить игру на паузу");
 
         // Канвас не построен — панели нет на экране.
-        Assert.IsNull(Object.FindFirstObjectByType<Canvas>(),
+        Assert.IsNull(Object.FindAnyObjectByType<Canvas>(),
             "При «Продолжить» канвас панели создаваться не должен");
     }
 
@@ -209,7 +209,7 @@ public class DifficultySelectorTests
         yield return null;
         yield return null;   // два кадра — убедимся, что панель не построилась
 
-        Assert.IsNull(Object.FindFirstObjectByType<Canvas>(),
+        Assert.IsNull(Object.FindAnyObjectByType<Canvas>(),
             "Пока открыто «Что нового», панель сложности строиться не должна");
         Assert.IsTrue(DifficultySelector.Blocking, "Игра всё равно заблокирована");
         Assert.AreEqual(0f, Time.timeScale,
@@ -220,7 +220,7 @@ public class DifficultySelectorTests
         yield return null;
         yield return null;
 
-        Assert.IsNotNull(Object.FindFirstObjectByType<Canvas>(),
+        Assert.IsNotNull(Object.FindAnyObjectByType<Canvas>(),
             "После закрытия «Что нового» панель сложности должна появиться");
         Assert.IsFalse(DifficultySelector.SelectionDone, "Выбор ещё не сделан");
         Assert.AreEqual(0f, Time.timeScale, "Пауза сохраняется до выбора сложности");
@@ -260,7 +260,7 @@ public class DifficultySelectorTests
 
         Assert.AreEqual(1f, Time.timeScale,
             "После выбора сложности игра должна разморозиться");
-        Assert.IsNull(Object.FindFirstObjectByType<Canvas>(),
+        Assert.IsNull(Object.FindAnyObjectByType<Canvas>(),
             "Панель после выбора должна закрыться");
     }
 }

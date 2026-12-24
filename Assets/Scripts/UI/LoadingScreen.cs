@@ -16,7 +16,6 @@ public class LoadingScreen : MonoBehaviour
     public string version = "v1.0.0";
     public float finalCrawlTime = 10f;  // длительность последних 10%, сек
 
-
     [Header("Тайминги")]
     public float minDisplayTime = 2f;   // минимум на экране, сек
     public float fakeLoadTime = 6f;     // за сколько «докрутить» бар до 90%
@@ -51,7 +50,19 @@ public class LoadingScreen : MonoBehaviour
 
     private Coroutine tipsCoroutine, dotsCoroutine;
 
-    private static Sprite _circleSprite;
+    // ==================== МАШИНКА: ПАРАМЕТРЫ ====================
+
+    private static Sprite _carSprite;   // кузов из PNG
+    private static Sprite _wheelSprite; // процедурное колесо
+
+    private const float CarH = 38f;          // высота машинки, px
+    private const float WheelNormD = 0.33f;  // диаметр колеса в долях высоты спрайта
+    // Центры колёс в долях спрайта (замерены по car_loading.png 894x447)
+    private static readonly Vector2[] WheelAnchors =
+    {
+        new Vector2(0.201f, 0.209f),   // левое колесо
+        new Vector2(0.801f, 0.209f)    // правое колесо
+    };
 
     private void Awake()
     {
@@ -129,7 +140,6 @@ public class LoadingScreen : MonoBehaviour
         op.allowSceneActivation = true;
         while (!op.isDone) yield return null;
     }
-
 
     // ==================== МАШИНКА НА ДОРОГЕ ====================
 
@@ -291,6 +301,8 @@ public class LoadingScreen : MonoBehaviour
         Anchor(ver.rectTransform, new Vector2(1f, 0f), new Vector2(-30f, 20f), new Vector2(200f, 24f));
     }
 
+    // ==================== МАШИНКА: СБОРКА ====================
+
     private void BuildCar(Transform parent)
     {
         var carGo = new GameObject("Car", typeof(RectTransform));
@@ -298,52 +310,119 @@ public class LoadingScreen : MonoBehaviour
         carRect = carGo.GetComponent<RectTransform>();
         carRect.anchorMin = carRect.anchorMax = new Vector2(0.5f, 0.5f);
         carRect.pivot = new Vector2(0.5f, 0f);
-        carRect.sizeDelta = new Vector2(72f, 46f);
         carRect.anchoredPosition = new Vector2(-308f, 12f);
 
-        Color bodyColor   = Accent;
-        Color cabinColor  = Hex("#B92725");
-        Color glassColor  = new Color(0.75f, 0.88f, 1f, 0.9f);
-        Color headColor   = new Color(1f, 0.91f, 0.56f);
-        Color wheelColor  = Hex("#15171E");
-        Color spokeColor  = Hex("#9AA3B5");
+        // Загрузка спрайта: сначала как Sprite, потом как Texture2D (страховка
+        // от импорта Default), затем фолбэк на процедурную машинку.
+        if (_carSprite == null)
+        {
+            _carSprite = Resources.Load<Sprite>("car_loading");
+            if (_carSprite == null)
+            {
+                var tex = Resources.Load<Texture2D>("car_loading");
+                if (tex != null)
+                {
+                    Debug.Log($"[LoadDebug] Texture2D из Resources: OK, {tex.width}x{tex.height} — создаю спрайт");
+                    _carSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                                               new Vector2(0.5f, 0.5f), 100f);
+                }
+            }
+            else
+                Debug.Log("[LoadDebug] Sprite из Resources: OK");
+        }
 
-        // Корпус
-        var body = NewImage(carRect, "Body", null, bodyColor);
-        Anchor(body.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(72f, 18f));
+        if (_carSprite != null)
+        {
+            // Ширина из пропорций спрайта (894x447 => 2:1), без искажений.
+            float aspect = _carSprite.rect.width / _carSprite.rect.height;
+            carRect.sizeDelta = new Vector2(CarH * aspect, CarH);
+            BuildCarFromSprite(carRect);
+        }
+        else
+        {
+            Debug.LogWarning("car_loading.png не найден в Assets/Resources — рисую процедурную машинку");
+            carRect.sizeDelta = new Vector2(76f, 38f);
+            BuildCarProcedural(carRect);
+        }
+    }
 
-        // Кабина
-        var cab = NewImage(carRect, "Cabin", null, cabinColor);
-        Anchor(cab.rectTransform, new Vector2(0.5f, 0f), new Vector2(-4f, 26f), new Vector2(34f, 16f));
+    /// <summary>Кузов — PNG целиком, колёса — процедурные поверх, крутятся в UpdateCar.</summary>
+        private void BuildCarFromSprite(RectTransform car)
+    {
+        var body = NewImage(car, "CarBody", _carSprite, Color.white);
+        Stretch(body.rectTransform, Vector2.zero, Vector2.one);
 
-        // Окно
-        var win = NewImage(carRect, "Window", null, glassColor);
-        Anchor(win.rectTransform, new Vector2(0.5f, 0f), new Vector2(-2f, 28f), new Vector2(20f, 8f));
+        // 🆕 Нос вперёд: зеркалим только кузов, колёса остаются на местах
+        body.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
 
-        // Фара (спереди — справа)
-        var head = NewImage(carRect, "Headlight", null, headColor);
-        Anchor(head.rectTransform, new Vector2(0.5f, 0f), new Vector2(31f, 13f), new Vector2(5f, 6f));
+        Color rimColor = Hex("#9AA3B5");
 
-        // Колёса с вращающимися спицами
-        if (_circleSprite == null) _circleSprite = MakeCircle();
+        if (_wheelSprite == null) _wheelSprite = MakeWheel();
         wheelRects = new RectTransform[2];
         for (int i = 0; i < 2; i++)
         {
+            float d = WheelNormD * CarH;
+            // 🆕 Зеркальная позиция колеса: 1 - якорь по X
+            float x = (0.5f - WheelAnchors[i].x) * (CarH * 2f);
+            float y = WheelAnchors[i].y * CarH;
+
             var wheelGo = new GameObject("Wheel" + i, typeof(Image));
-            wheelGo.transform.SetParent(carRect, false);
+            wheelGo.transform.SetParent(car, false);
             var img = wheelGo.GetComponent<Image>();
-            img.sprite = _circleSprite;
-            img.color = wheelColor;
+            img.sprite = _wheelSprite;
 
             var wrt = wheelGo.GetComponent<RectTransform>();
             wrt.anchorMin = wrt.anchorMax = new Vector2(0.5f, 0f);
             wrt.pivot = new Vector2(0.5f, 0.5f);
-            wrt.sizeDelta = new Vector2(16f, 16f);
-            wrt.anchoredPosition = new Vector2(i == 0 ? -26f : 26f, 8f);
+            wrt.sizeDelta = new Vector2(d, d);
+            wrt.anchoredPosition = new Vector2(x, y);
 
-            // Спица внутри колеса — видна, когда колесо крутится
-            var spoke = NewImage(wheelGo.transform, "Spoke", null, spokeColor);
-            Anchor(spoke.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 11f));
+            var spoke = NewImage(wheelGo.transform, "Spoke", null, rimColor);
+            Anchor(spoke.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1.5f, d * 0.55f));
+
+            wheelRects[i] = wrt;
+        }
+    }
+
+
+    /// <summary>Фолбэк: процедурная машинка, если PNG не загрузился.</summary>
+    private void BuildCarProcedural(RectTransform car)
+    {
+        Color bodyColor  = Hex("#4C7FE0");
+        Color cabColor   = Hex("#6E9BE8");
+        Color glassColor = Hex("#E8F1FF");
+        Color headColor  = new Color(1f, 0.91f, 0.56f);
+        Color rimColor   = Hex("#9AA3B5");
+
+        var body = NewImage(car, "Body", SpriteFrom(MakeRoundedRect(72, 20, 9)), bodyColor);
+        Anchor(body.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(72f, 20f));
+
+        var cab = NewImage(car, "Cabin", SpriteFrom(MakeRoundedRect(40, 18, 8)), cabColor);
+        Anchor(cab.rectTransform, new Vector2(0.5f, 0f), new Vector2(-6f, 27f), new Vector2(40f, 18f));
+
+        var win = NewImage(car, "Window", SpriteFrom(MakeRoundedRect(26, 7, 3)), glassColor);
+        Anchor(win.rectTransform, new Vector2(0.5f, 0f), new Vector2(-6f, 29f), new Vector2(26f, 7f));
+
+        var head = NewImage(car, "Headlight", null, headColor);
+        Anchor(head.rectTransform, new Vector2(0.5f, 0f), new Vector2(-34f, 14f), new Vector2(4f, 5f));
+
+        if (_wheelSprite == null) _wheelSprite = MakeWheel();
+        wheelRects = new RectTransform[2];
+        for (int i = 0; i < 2; i++)
+        {
+            var wheelGo = new GameObject("Wheel" + i, typeof(Image));
+            wheelGo.transform.SetParent(car, false);
+            var img = wheelGo.GetComponent<Image>();
+            img.sprite = _wheelSprite;
+
+            var wrt = wheelGo.GetComponent<RectTransform>();
+            wrt.anchorMin = wrt.anchorMax = new Vector2(0.5f, 0f);
+            wrt.pivot = new Vector2(0.5f, 0.5f);
+            wrt.sizeDelta = new Vector2(18f, 18f);
+            wrt.anchoredPosition = new Vector2(i == 0 ? -24f : 24f, 9f);
+
+            var spoke = NewImage(wheelGo.transform, "Spoke", null, rimColor);
+            Anchor(spoke.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2f, 10f));
 
             wheelRects[i] = wrt;
         }
@@ -405,7 +484,27 @@ public class LoadingScreen : MonoBehaviour
     private static Sprite SpriteFrom(Texture2D tex) =>
         Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
 
-    private static Sprite MakeCircle()
+    /// <summary>Скруглённый прямоугольник с мягким краем.</summary>
+    private static Texture2D MakeRoundedRect(int w, int h, int r)
+    {
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        float cx = w / 2f, cy = h / 2f;
+        float iw = w / 2f - r, ih = h / 2f - r;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float dx = Mathf.Max(Mathf.Abs(x + 0.5f - cx) - iw, 0f);
+                float dy = Mathf.Max(Mathf.Abs(y + 0.5f - cy) - ih, 0f);
+                float d = Mathf.Sqrt(dx * dx + dy * dy) - r;
+                float a = Mathf.Clamp01(0.5f - d);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        tex.Apply();
+        return tex;
+    }
+
+    /// <summary>Колесо: тёмный диск со светлым ободом по краю.</summary>
+    private static Sprite MakeWheel()
     {
         int s = 64;
         var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
@@ -414,8 +513,9 @@ public class LoadingScreen : MonoBehaviour
             for (int x = 0; x < s; x++)
             {
                 float d = Vector2.Distance(new Vector2(x, y), c) / (s / 2f - 1f);
-                float a = Mathf.Clamp01(1.2f - d);
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                Color col = d > 0.78f ? new Color(0.6f, 0.64f, 0.71f, 1f)   // обод
+                                      : new Color(0.08f, 0.09f, 0.12f, Mathf.Clamp01(1.2f - d)); // диск
+                tex.SetPixel(x, y, col);
             }
         tex.Apply();
         return SpriteFrom(tex);
