@@ -102,6 +102,10 @@ public class WhatsNewController : MonoBehaviour
         _notes = _root.Q<Label>("NotesText");
         _title = _root.Q<Label>("Title");
 
+        // 🆕 Включаем rich text, чтобы работали <b>, <i>, <size>, <color>
+        if (_notes != null) _notes.enableRichText = true;
+        if (_title != null) _title.enableRichText = true;
+
         var dim = _root.Q<VisualElement>("Dim");
         var panel = _root.Q<VisualElement>("Panel");
 
@@ -206,6 +210,7 @@ public class WhatsNewController : MonoBehaviour
             _notes.style.color = new Color(0.80f, 0.84f, 0.92f, 0.92f);
             _notes.style.fontSize = 16;
             _notes.style.whiteSpace = WhiteSpace.Normal;
+            _notes.enableRichText = true;
         }
 
         var ok = _root.Q<Button>("OkButton");
