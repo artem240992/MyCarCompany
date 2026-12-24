@@ -67,6 +67,8 @@ public class SaveLoadManager : MonoBehaviour
 
         LoanManager.Instance?.FillSaveData(data);
         InvestmentManager.Instance?.FillSaveData(data);
+        InnovationDepartment.Instance?.FillSaveData(data);
+        EngineManager.Instance?.FillSaveData(data);
 
         var ui = CarCompanyManager.Instance.UIManager;
         if (ui != null)
@@ -145,6 +147,8 @@ public class SaveLoadManager : MonoBehaviour
         // ---- ЗАГРУЗКА НОВЫХ ДАННЫХ ----
         LoanManager.Instance?.LoadFromSave(data);
         InvestmentManager.Instance?.LoadFromSave(data);
+        InnovationDepartment.Instance?.LoadFromSave(data);   // 🆕
+        EngineManager.Instance?.LoadFromSave(data);
 
         var ui = CarCompanyManager.Instance?.UIManager;
         if (ui != null)
@@ -200,6 +204,8 @@ public class SaveLoadManager : MonoBehaviour
         MarketingManager.Instance?.LoadFromSave(new SaveData());
         LoanManager.Instance?.LoadFromSave(new SaveData());
         InvestmentManager.Instance?.LoadFromSave(new SaveData());
+        InnovationDepartment.Instance?.ResetDepartment();   // 🆕
+        EngineManager.Instance?.ResetEngines();
 
         TutorialManager.Instance?.ResetProgress();
 

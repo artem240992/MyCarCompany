@@ -11,6 +11,9 @@ public class EconomyManager : MonoBehaviour
     public int EngineerCount = 0;
     public int Reputation = 50;
 
+    public int ScientistCount = 0;
+    public float ScientistSpeedBonus => ScientistCount;   // каждый учёный = −1 месяц
+
     public float CostMultiplier = 1f;
     public float TotalPriceModifier = 1f;
     public float TechCostMultiplier = 1f;
@@ -240,6 +243,35 @@ public class EconomyManager : MonoBehaviour
         }
     }
 
+
+
+    public void HireScientist()
+    {
+        int cost = Mathf.RoundToInt((400 + ScientistCount * 200) * CostMultiplier * basePriceMultiplier);
+        if (SpendMoney(cost))
+        {
+            ScientistCount++;
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Нанят учёный (всего: {ScientistCount})");
+        }
+        else
+        {
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Не хватает денег! Нужно ${cost}");
+        }
+    }
+
+    public void FireScientist()
+    {
+        if (ScientistCount > 0)
+        {
+            ScientistCount--;
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Уволен учёный (осталось: {ScientistCount})");
+        }
+    }
+
+
     public void HireEngineer()
     {
         int cost = Mathf.RoundToInt((40 + EngineerCount * 15) * CostMultiplier * basePriceMultiplier);
@@ -401,6 +433,7 @@ public class EconomyManager : MonoBehaviour
         data.managerCount  = ManagerCount;
         data.evSubsidyActive = evSubsidyActive;
         data.evSubsidyMonthsLeft = evSubsidyMonthsLeft;
+        data.scientistCount = ScientistCount;
     }
 
     public void LoadFromSave(SaveData data)
@@ -423,6 +456,7 @@ public class EconomyManager : MonoBehaviour
         ManagerCount  = data.managerCount;
         evSubsidyActive = data.evSubsidyActive;
         evSubsidyMonthsLeft = data.evSubsidyMonthsLeft;
+        ScientistCount = data.scientistCount;
         OnMoneyChanged?.Invoke();
     }
 

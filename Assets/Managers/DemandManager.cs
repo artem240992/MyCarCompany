@@ -143,6 +143,12 @@ public class DemandManager : MonoBehaviour
                 : 0f;
             float interiorMultiplier = 1f + interiorBonus;
 
+            // 🆕 Двигатель: бонус к спросу
+            float engineBonus = (car.engineDesign != null && car.engineDesign.isDeveloped)
+                ? car.engineDesign.GetDemandBonus()
+                : 0f;
+            float engineMultiplier = 1f + engineBonus;
+
             float finalDemand = baseDemand
                 * interactiveNewsMultiplier
                 * GetElectricDemandModifier(car)
@@ -158,7 +164,8 @@ public class DemandManager : MonoBehaviour
                 * difficultyModifier
                 * seasonalModifier
                 * winterMultiplier
-                * interiorMultiplier;
+                * interiorMultiplier
+                * engineMultiplier;
 
             finalDemand = Mathf.Clamp(finalDemand, 0.3f, 2.5f);
 

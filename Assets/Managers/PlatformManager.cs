@@ -116,6 +116,13 @@ public class PlatformManager : MonoBehaviour
     /// </summary>
     public bool TryDevelopPlatform(Platform platform)
     {
+        if (InnovationDepartment.Instance?.IsInDevelopment(platform) == true)
+        {
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"Платформа «{platform.platformName}» уже в разработке — используйте «Ускорить»");
+            return false;
+        }
+
         if (platform == null || platform.currentLevel >= platform.maxLevel) return false;
 
         int cost = platform.NextLevelCost;

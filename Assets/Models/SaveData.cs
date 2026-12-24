@@ -4,6 +4,9 @@ using System.Collections.Generic;
 [Serializable]
 public class SaveData
 {
+
+    public int scientistCount;
+    public List<EngineDesignSaveData> createdEnginesData;   // (см. проблему 3)
     // ===== Обучение =====
     public int tutorialProgress;
     public bool tutorialCarsCompleted;
@@ -99,6 +102,8 @@ public class SaveData
 
     public List<CustomerRecord> customers = new List<CustomerRecord>();
     public List<TradeInOffer> tradeInOffers = new List<TradeInOffer>();
+
+    public List<InnovationProjectSaveData> innovationProjects;
 }
 
 [Serializable]

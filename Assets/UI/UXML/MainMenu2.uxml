@@ -8,7 +8,7 @@
         <ui:VisualElement name="SpeedLines2" class="mm-speedlines mm-speedlines--alt" />
         <ui:VisualElement name="Vignette" class="mm-vignette" />
 
-        <!-- Контент -->
+                <!-- Контент -->
         <ui:VisualElement name="Content" class="mm-content">
             <ui:VisualElement name="LogoBlock" class="mm-logo">
                 <ui:Label name="GameTitle" text="MY CAR COMPANY" class="mm-title" />
@@ -22,8 +22,10 @@
                 <ui:Button name="SettingsButton" text="НАСТРОЙКИ" class="mm-btn" />
                 <ui:Button name="QuitButton" text="ВЫХОД" class="mm-btn mm-btn--danger" />
             </ui:VisualElement>
-
-            <ui:Label name="VersionLabel" text="v1.46.1" class="mm-version" />
         </ui:VisualElement>
+
+        <!-- Подвал: версия тянется из Unity (Player Settings → Version), копирайт -->
+        <ui:Label name="VersionLabel" text="v0.0" class="mm-version" />
+        <ui:Label name="CopyrightLabel" text="© 2026 My Car Company. Все права защищены." class="mm-copyright" />
     </ui:VisualElement>
 </ui:UXML>

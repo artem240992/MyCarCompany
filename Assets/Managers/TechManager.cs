@@ -44,6 +44,7 @@ public class TechManager : MonoBehaviour
         GenerateCarUnlockTechnologies();
         GenerateSpecialTechnologies();
         GeneratePlatformTechnologies();
+        GenerateEngineTechnologies(); 
         AddAdditionalTechnologies();
         BuildAvailableCars();
 
@@ -125,6 +126,43 @@ public class TechManager : MonoBehaviour
         }
         technologies = techList.ToArray();
     }
+
+
+    private void GenerateEngineTechnologies()
+    {
+        if (technologies == null) return;
+        List<Technology> techList = technologies.ToList();
+
+        string techName = "Разработка двигателя";
+        if (!techList.Any(t => t != null && t.techName == techName))
+        {
+            Technology tech = new Technology();
+            tech.techName = techName;
+            tech.description = "Позволяет разрабатывать собственные двигатели";
+            tech.researchCost = 400;
+            tech.isResearched = false;
+            tech.requiredTechNames = new string[0];
+            tech.priceModifier = 1f;
+            tech.demandModifier = 1f;
+            tech.unlockCarOnResearch = false;
+            tech.unlockedCar = null;
+            tech.availableYear = 2025;
+            tech.availableMonth = 3;
+
+            // 🆕 Привязываем первый двигатель к технологии
+            if (EngineManager.Instance != null && EngineManager.Instance.allEngines != null
+                && EngineManager.Instance.allEngines.Length > 0)
+            {
+                tech.unlockedEngine = EngineManager.Instance.allEngines[0];
+            }
+
+            techList.Add(tech);
+        }
+
+        technologies = techList.ToArray();
+    }
+
+
 
     private void GenerateTuningTechnologies()
     {
@@ -568,6 +606,18 @@ public class TechManager : MonoBehaviour
             {
                 platform.currentLevel = 1;
                 ui.ShowNotification($"Платформа «{platformName}» разблокирована!");
+            }
+
+
+
+            // 🆕 Разблокировка двигателя при изучении технологии
+            if (tech.unlockedEngine != null)
+            {
+                if (tech.unlockedEngine.currentLevel < 1)
+                {
+                    tech.unlockedEngine.currentLevel = 1;
+                    ui.ShowNotification($"Двигатель «{tech.unlockedEngine.engineName}» разработан!");
+                }
             }
         }
 
