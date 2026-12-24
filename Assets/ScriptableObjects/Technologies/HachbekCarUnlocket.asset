@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: db755e9b27954c84394c67f4c7a8f1cf, type: 3}
   m_Name: HachbekCarUnlocket
   m_EditorClassIdentifier: Assembly-CSharp::TechnologyAsset
-  techName: Hachbek Unloack
+  techName: "\u0420\u0430\u0437\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u0442\u044C
+    \u0445\u044D\u0442\u0447\u0431\u0435\u043A"
   description: 
   researchCost: 500
   requiredTechNames:
@@ -23,3 +24,4 @@ MonoBehaviour:
   unlockCarOnResearch: 1
   unlockedCar: {fileID: 11400000, guid: 3445588d9f3cb1b46b084da1c824bed4, type: 2}
   availableYear: 2025
+  unlockedPlatform: {fileID: 0}

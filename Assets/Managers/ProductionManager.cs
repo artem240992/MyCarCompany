@@ -104,12 +104,25 @@ public class ProductionManager : MonoBehaviour
         return ProduceSpecificCar(availableCars[0]);
     }
 
-    // ---- Производство конкретной машины с проверками и добавлением на склад ----
-    // ---- Обратная совместимость: без комплектации и коробки ----
+        // ---- Производство конкретной машины: берёт выбранную комплектацию и коробку из car ----
     public bool ProduceSpecificCar(CarBlueprint car)
-        => ProduceSpecificCar(car, "", "АКПП");
+        => ProduceSpecificCar(car, car.selectedTrimName ?? "", ConvertTransmissionToTech(car.selectedTransmission));
 
-    // ---- Основная логика: с комплектацией и коробкой ----
+    // Конвертация имени коробки из UI ("МКПП") в техническое ("MKPP")
+    private string ConvertTransmissionToTech(string uiName)
+    {
+        if (string.IsNullOrEmpty(uiName)) return "MKPP";
+        switch (uiName)
+        {
+            case "АКПП": return "AKPP";
+            case "МКПП": return "MKPP";
+            case "Робот": return "ROBOT";
+            case "Вариатор": return "VARIATOR";
+            default: return "MKPP";
+        }
+    }
+
+        // ---- Основная логика: с комплектацией, коробкой и учётом количества ----
     public bool ProduceSpecificCar(CarBlueprint car, string trimName, string transmissionType)
     {
         if (car == null) return false;
@@ -117,85 +130,69 @@ public class ProductionManager : MonoBehaviour
         var recipe = car.GetCurrentRecipe();
         if (recipe == null) return false;
 
-        // Проверка деталей
-        if (!WarehouseManager.Instance.CanProduceCar(recipe))
-        {
-            UIManager.Instance?.ShowNotification("Не хватает деталей для производства!");
-            return false;
-        }
+        int count = Mathf.Max(1, productionCount);
 
-        // ---- РАСЧЁТ СТОИМОСТИ С УЧЁТОМ ПЛАТФОРМЫ ----
+        // ---- РАСЧЁТ СТОИМОСТИ ЗА ОДНУ МАШИНУ С УЧЁТОМ ПЛАТФОРМЫ ----
         int baseCost = car.GetModifiedAssemblyCost();
         float discount = 0f;
         if (car.platform != null && car.platform.isDeveloped)
         {
             discount = PlatformManager.Instance.GetPlatformDiscount(car);
+        }
+        int unitCost = Mathf.RoundToInt(baseCost * (1f - discount));
+        int totalCost = unitCost * count;
+
+        if (!CarCompanyManager.Instance.EconomyManager.SpendMoney(totalCost))
+        {
+            UIManager.Instance?.ShowNotification($"Не хватает денег для производства! Нужно ${totalCost}");
+            return false;
+        }
+
+        if (car.platform != null && car.platform.isDeveloped)
             PlatformManager.Instance.RegisterModelOnPlatform(car);
-        }
-        int finalCost = Mathf.RoundToInt(baseCost * (1f - discount));
 
-        if (!CarCompanyManager.Instance.EconomyManager.SpendMoney(finalCost))
-        {
-            UIManager.Instance?.ShowNotification($"Не хватает денег для производства! Нужно ${finalCost}");
-            return false;
-        }
-
-        // Списываем детали
-        WarehouseManager.Instance.ConsumePartsForCar(recipe);
-
-        // ---- Добавляем машину на склад с учётом комплектации и коробки ----
         if (trimName == null) trimName = "";
-        if (string.IsNullOrEmpty(transmissionType)) transmissionType = "АКПП";
+        if (string.IsNullOrEmpty(transmissionType)) transmissionType = "MKPP";
 
-        if (!WarehouseManager.Instance.AddCar(car, trimName, transmissionType, 1))
+        // ---- Производим count машин, с проверкой деталей перед каждой ----
+        int produced = 0;
+        for (int i = 0; i < count; i++)
         {
-            // Откат — вернуть деньги и детали (базово, без учёта скидки)
-            CarCompanyManager.Instance.EconomyManager.AddMoney(finalCost);
-            // (детали можно не возвращать — считается браком, но если хотите — раскомментируйте)
-            // WarehouseManager.Instance.AddParts(PartType.Engine, recipe.engineRequired);
-            // ... и т.д.
+            if (!WarehouseManager.Instance.CanProduceCar(recipe))
+            {
+                // Детали кончились посреди партии: откатываем деньги за непроизведённое
+                int refund = unitCost * (count - i);
+                CarCompanyManager.Instance.EconomyManager.AddMoney(refund);
+                if (produced == 0)
+                {
+                    UIManager.Instance?.ShowNotification("Не хватает деталей для производства!");
+                    return false;
+                }
+                UIManager.Instance?.ShowNotification($"Детали закончились: произведено {produced} из {count}, деньги за остаток возвращены");
+                break;
+            }
 
-            UIManager.Instance?.ShowNotification("Не удалось добавить машину на склад!");
-            return false;
+            WarehouseManager.Instance.ConsumePartsForCar(recipe);
+
+            if (!WarehouseManager.Instance.AddCar(car, trimName, transmissionType, 1))
+            {
+                // Откат: деньги за эту единицу
+                CarCompanyManager.Instance.EconomyManager.AddMoney(unitCost);
+                UIManager.Instance?.ShowNotification("Не удалось добавить машину на склад!");
+                break;
+            }
+
+            produced++;
+            if (ContractManager.Instance != null)
+                ContractManager.Instance.RegisterDeliveredCar(car);
         }
 
-        // ---- Сообщаем ContractManager'у ----
-        if (ContractManager.Instance != null)
-            ContractManager.Instance.RegisterDeliveredCar(car);
+        if (produced > 0)
+            SpawnCar(car);
 
-        // Визуализация
-        SpawnCar(car);
-        return true;
+        return produced > 0;
     }
 
-    // ---- Вспомогательные методы для работы с запчастями ----
-    private bool CheckPartsAvailability(CarBlueprint car, int count = 1)
-    {
-        if (car.recipe == null) return true;
-
-        CarRecipe recipe = car.recipe;
-        bool hasEnough = WarehouseManager.Instance.HasParts(PartType.Engine, recipe.engineRequired * count) &&
-                         WarehouseManager.Instance.HasParts(PartType.Body, recipe.bodyRequired * count) &&
-                         WarehouseManager.Instance.HasParts(PartType.Wheels, recipe.wheelsRequired * count) &&
-                         WarehouseManager.Instance.HasParts(PartType.Electronics, recipe.electronicsRequired * count);
-
-        if (!hasEnough)
-        {
-            ui.ShowNotification("Не хватает запчастей для производства!");
-            return false;
-        }
-        return true;
-    }
-
-    private void ConsumePartsForCar(CarBlueprint car, int count = 1)
-    {
-        if (car.recipe == null) return;
-        CarRecipe recipe = car.recipe;
-        WarehouseManager.Instance.RemoveParts(PartType.Engine, recipe.engineRequired * count);
-        WarehouseManager.Instance.RemoveParts(PartType.Body, recipe.bodyRequired * count);
-        WarehouseManager.Instance.RemoveParts(PartType.Wheels, recipe.wheelsRequired * count);
-        WarehouseManager.Instance.RemoveParts(PartType.Electronics, recipe.electronicsRequired * count);
-    }
 
     private void SpawnCar(CarBlueprint car)
     {

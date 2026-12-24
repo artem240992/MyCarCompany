@@ -14,11 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechnologyAsset
   techName: VARIATOR
   description: VARIATOR
-  researchCost: 0
+  researchCost: 3500
   requiredTechNames:
-  - ROBOT
+  - AKPP
   priceModifier: 250
   demandModifier: 1
   unlockCarOnResearch: 0
   unlockedCar: {fileID: 0}
   availableYear: 2026
+  unlockedPlatform: {fileID: 0}

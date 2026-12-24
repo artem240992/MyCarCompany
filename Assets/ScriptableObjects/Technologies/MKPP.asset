@@ -21,3 +21,4 @@ MonoBehaviour:
   unlockCarOnResearch: 0
   unlockedCar: {fileID: 0}
   availableYear: 2025
+  unlockedPlatform: {fileID: 0}

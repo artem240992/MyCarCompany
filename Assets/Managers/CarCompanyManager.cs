@@ -9,6 +9,9 @@ public class CarCompanyManager : MonoBehaviour
     [Header("UI")]
     [SerializeField] private UIDocument uiDoc;
 
+    [Header("Бренд")]
+    public int logoIndex; // индекс эмблемы, выбранной игроком
+
     [Header("Стартовые машины")]
     [SerializeField] private CarBlueprint[] startCars;
 
@@ -89,6 +92,9 @@ public class CarCompanyManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        // 🆕 Защита индекса эмблемы: значение из инспектора или сейва всегда валидно
+        if (logoIndex < 0) logoIndex = 0;
 
         if (GameTimeManager.Instance == null)
             gameObject.AddComponent<GameTimeManager>();
@@ -179,82 +185,86 @@ public class CarCompanyManager : MonoBehaviour
     }
 
     private void Start()
+{
+    if (PlatformManager.Instance == null)
     {
-        if (PlatformManager.Instance == null)
-        {
-            var pmGo = new GameObject("PlatformManager");
-            pmGo.AddComponent<PlatformManager>();
-        }
-
-        UIManager.Initialize(uiDoc);
-
-        float startMoney = 1000f;
-        float profitMultiplier = 1f;
-        EconomyManager.Initialize(startMoney, profitMultiplier);
-
-        ProductionManager.Initialize(carDisplayPrefab, startPoint, endPoint);
-        TechManager.Initialize(startCars);
-        CompetitorManager.Initialize();
-        DemandManager.Initialize();
-        SaveLoadManager.Initialize();
-        DifficultyManager.Initialize();
-
-        AchievementManager.Initialize();
-
-        EconomyManager.OnMoneyChanged += UIManager.UpdateMoneyLabels;
-        EconomyManager.OnMoneyChanged += ProductionManager.UpdateButtons;
-
-        // После записи истории:
-        CarCompanyManager.Instance.DemandManager.RecordDemandHistory();
-
-        // Если окно графика открыто, обновить его
-        if (UIManager.Instance != null && UIManager.Instance.IsDemandGraphOpen())
-        {
-            UIManager.Instance.DrawDemandGraph();
-        }
-
-        if (TutorialManager.Instance == null)
-            Debug.LogError("TutorialManager не создан!");
-
-        // ---------- Решение: новая игра или продолжение ----------
-        bool newGameRequested = PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1;
-        bool loadRequested = PlayerPrefs.GetInt(MainMenuController.LoadSaveFlag, 0) == 1;
-
-        if (newGameRequested)
-        {
-            PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
-            PlayerPrefs.Save();
-            Debug.Log("[Main] Запрошена новая игра — полный сброс состояния");
-            SaveLoadManager.NewGame();
-        }
-        else if (SaveLoadManager.HasSaveFile())
-        {
-            SaveLoadManager.LoadGame();
-            UIManager.CloseWelcomeScreen();
-        }
-        else
-        {
-            if (PlayerPrefs.HasKey("TutorialCompleted"))
-                PlayerPrefs.DeleteKey("TutorialCompleted");
-            UIManager.ShowWelcomeScreen();
-        }
-
-        StartCoroutine(EconomyManager.PassiveIncomeLoop());
-        CompetitorManager.StartCompetitorAI();
-        DifficultyManager.StartEconomicEventsIfHard();
-
-        ContractManager.Instance.OnContractCompleted += (contract) =>
-        {
-            EconomyManager.RewardContract(contract);
-            UIManager.Instance?.ShowNotification($"✅ Контракт выполнен: {contract.title}! Награда: ${contract.rewardMoney:F0}");
-        };
-
-        ContractManager.Instance.OnContractFailed += (contract) =>
-        {
-            EconomyManager.PenalizeContract(contract);
-            UIManager.Instance?.ShowNotification($"❌ Контракт провален: {contract.title}. Штраф: ${contract.penaltyMoney:F0}");
-        };
+        var pmGo = new GameObject("PlatformManager");
+        pmGo.AddComponent<PlatformManager>();
     }
+
+    UIManager.Initialize(uiDoc);
+
+    float startMoney = 1000f;
+    float profitMultiplier = 1f;
+    EconomyManager.Initialize(startMoney, profitMultiplier);
+
+    ProductionManager.Initialize(carDisplayPrefab, startPoint, endPoint);
+    TechManager.Initialize(startCars);
+    CompetitorManager.Initialize();
+    DemandManager.Initialize();
+    SaveLoadManager.Initialize();
+    DifficultyManager.Initialize();
+
+    AchievementManager.Initialize();
+
+    EconomyManager.OnMoneyChanged += UIManager.UpdateMoneyLabels;
+    EconomyManager.OnMoneyChanged += ProductionManager.UpdateButtons;
+
+    // 🆕 Восстановление выбранной эмблемы между сессиями
+    logoIndex = PlayerPrefs.GetInt("logoIndex", logoIndex);
+
+    // После записи истории:
+    CarCompanyManager.Instance.DemandManager.RecordDemandHistory();
+
+    // Если окно графика открыто, обновить его
+    if (UIManager.Instance != null && UIManager.Instance.IsDemandGraphOpen())
+    {
+        UIManager.Instance.DrawDemandGraph();
+    }
+
+    if (TutorialManager.Instance == null)
+        Debug.LogError("TutorialManager не создан!");
+
+    // ---------- Решение: новая игра или продолжение ----------
+    bool newGameRequested = PlayerPrefs.GetInt(MainMenuController.NewGameFlag, 0) == 1;
+    bool loadRequested = PlayerPrefs.GetInt(MainMenuController.LoadSaveFlag, 0) == 1;
+
+    if (newGameRequested)
+    {
+        PlayerPrefs.SetInt(MainMenuController.NewGameFlag, 0);
+        PlayerPrefs.Save();
+        Debug.Log("[Main] Запрошена новая игра — полный сброс состояния");
+        SaveLoadManager.NewGame();
+    }
+    else if (SaveLoadManager.HasSaveFile())
+    {
+        SaveLoadManager.LoadGame();
+        UIManager.CloseWelcomeScreen();
+    }
+    else
+    {
+        if (PlayerPrefs.HasKey("TutorialCompleted"))
+            PlayerPrefs.DeleteKey("TutorialCompleted");
+        UIManager.ShowWelcomeScreen();
+    }
+
+    StartCoroutine(EconomyManager.PassiveIncomeLoop());
+    CompetitorManager.StartCompetitorAI();
+    DifficultyManager.StartEconomicEventsIfHard();
+
+    ContractManager.Instance.OnContractCompleted += (contract) =>
+    {
+        EconomyManager.RewardContract(contract);
+        UIManager.Instance?.ShowNotification($"✅ Контракт выполнен: {contract.title}! Награда: ${contract.rewardMoney:F0}");
+    };
+
+    ContractManager.Instance.OnContractFailed += (contract) =>
+    {
+        EconomyManager.PenalizeContract(contract);
+        UIManager.Instance?.ShowNotification($"❌ Контракт провален: {contract.title}. Штраф: ${contract.penaltyMoney:F0}");
+    };
+}
+
 
     // ============================================================
     // ==== ПЛАТФОРМЫ: регистрация новой модели (единая точка входа) ====

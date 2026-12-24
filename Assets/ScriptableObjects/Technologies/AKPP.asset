@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TechnologyAsset
   techName: AKPP
   description: AKPP
-  researchCost: 0
+  researchCost: 2500
   requiredTechNames:
   - MKPP
   priceModifier: 150
@@ -22,3 +22,4 @@ MonoBehaviour:
   unlockCarOnResearch: 0
   unlockedCar: {fileID: 0}
   availableYear: 675
+  unlockedPlatform: {fileID: 0}
