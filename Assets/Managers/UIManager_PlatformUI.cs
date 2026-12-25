@@ -132,6 +132,9 @@ public partial class UIManager : MonoBehaviour
         }
 
         platform.currentLevel++;
+        // Апгрейд реально произошёл: жалобы снимаем у всех машин платформы
+        foreach (var c in PlatformManager.Instance.GetModelsOnPlatform(platform))
+            CarReviewManager.Instance?.ClearReliabilityComplaints(c.carName);
         ShowNotification($"«{platform.platformName}» улучшена до уровня {platform.currentLevel}");
         RefreshProductionLine();
     }

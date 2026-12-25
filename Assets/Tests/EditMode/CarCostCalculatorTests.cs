@@ -1,4 +1,4 @@
-using NUnit.Framework;
+using NUnit.Framework; 
 using UnityEngine;
 
 // ============================================================
@@ -37,11 +37,23 @@ public class CarCostCalculatorTests
         car.carName = "TestCar";
         car.productionCost = productionCost;
         car.basePrice = basePrice;
-        car.currentPrice = basePrice;
+        car.currentPrice = 0;      // цена не назначена → работает автоцена basePrice × 1.2
         car.demandMultiplier = 1f;
         car.newsMultiplier = 1f;
         return car;
     }
+
+    [Test]
+    public void GetModifiedPrice_PlayerSetPrice_KeepsPriceWithoutMargin()
+    {
+        var car = MakeCar(basePrice: 1000);
+        car.currentPrice = 1000; // игрок назначил цену вручную
+        _economy.TotalPriceModifier = 1f;
+        int price = _calc.GetModifiedPrice(car);
+        Assert.AreEqual(1000, price); // маржа не добавляется к цене игрока
+    }
+
+
 
     // ---------- GetBaseCost ----------
 

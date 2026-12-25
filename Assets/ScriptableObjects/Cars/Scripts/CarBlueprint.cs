@@ -1,6 +1,8 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+using System.Linq;
+
 [CreateAssetMenu(fileName = "NewCar", menuName = "Car Company/Car Blueprint")]
 public class CarBlueprint : ScriptableObject
 {
@@ -110,6 +112,7 @@ public class CarBlueprint : ScriptableObject
         newCar.productionCost = this.productionCost;
         newCar.currentPrice = this.currentPrice;
         newCar.currentLevel = this.currentLevel;
+        newCar.finalAssemblyCostWithOptions = this.finalAssemblyCostWithOptions;
         newCar.tuningPower = this.tuningPower;
         newCar.tuningEconomy = this.tuningEconomy;
         newCar.tuningDesign = this.tuningDesign;
@@ -265,34 +268,122 @@ public class CarBlueprint : ScriptableObject
 
     public int GetModifiedPrice(float priceModifier)
     {
-        int baseForPrice = (currentPrice != 0) ? currentPrice : basePrice;
-        float tuningPrice = baseForPrice * GetTuningPriceModifier();
-        float finalPrice = tuningPrice * priceModifier * GetDemandPriceModifier();
+        // Единый источник правды — калькулятор. Параметр priceModifier оставлен
+        // для совместимости вызовов, калькулятор берёт модификатор из экономики сам.
+        if (ServiceRegistry.TryResolve<CarCostCalculator>(out var calc))
+            return calc.GetModifiedPrice(this);
 
-        // 🆕 Двигатель: бонус к цене
-    if (engineDesign != null && engineDesign.isDeveloped)
-        finalPrice *= 1f + engineDesign.GetPriceBonus();
-
-        // Интерьер — наценка (стоимость опций × 1.5 — маржа 50%)
-        if (interiorConfig != null)
+        // Fallback до регистрации сервиса: та же формула, что в калькуляторе.
+        float trimMult = 1f;
+        var recipe = GetCurrentRecipe();
+        if (recipe != null && recipe.availableTrims != null)
         {
-            float interiorCost = interiorConfig.GetTotalCost();
-            finalPrice += interiorCost * 1.5f;
+            var trim = recipe.availableTrims.FirstOrDefault(t => t != null && t.trimName == selectedTrimName);
+            if (trim != null) trimMult = trim.priceMultiplier;
         }
 
-        if (isElectric && CarCompanyManager.Instance?.EconomyManager?.IsEvSubsidyActive == true)
-            finalPrice *= 1.15f;
+                // Автоцена с маржой — та же константа, что в CarCostCalculator.DefaultMargin.
+        int baseForPrice;
+        if (currentPrice != 0)
+            baseForPrice = currentPrice;                          // цену задал игрок — не трогаем
+        else
+            baseForPrice = Mathf.RoundToInt(basePrice * 1.2f);    // автоцена с маржой
 
+        float finalPrice = baseForPrice * GetTuningPriceModifier() * trimMult * priceModifier;
+
+        if (interiorConfig != null) finalPrice += interiorConfig.GetTotalCost() * 1.5f;
+        if (engineDesign != null && engineDesign.isDeveloped) finalPrice *= 1f + engineDesign.GetPriceBonus();
+        if (isElectric && CarCompanyManager.Instance?.EconomyManager?.IsEvSubsidyActive == true) finalPrice *= 1.15f;
         return Mathf.RoundToInt(finalPrice);
     }
 
+
+    /// <summary>
+    /// Рейтинг автомобиля (1–10).
+    /// Взвешенная сумма 6 компонентов: тюнинг, двигатель, интерьер, платформа, уровень, ценность.
+    /// </summary>
     public float CalculateRating(float priceModifier)
     {
-        float quality = (currentPower + currentEconomy + currentDesign + currentSafety) * 0.5f + currentLevel * 2f;
-        float price = GetModifiedPrice(priceModifier);
-        float priceFactor = (basePrice + 50f) / (price + 50f);
-        float rating = quality * priceFactor * 0.8f;
-        return Mathf.Clamp(rating, 1f, 10f);
+        // 1. Тюнинг (25%): 4 параметра × 10 = 40 max
+        int tuningSum = currentPower + currentEconomy + currentDesign + currentSafety;
+        float tuningScore = Mathf.Clamp01(tuningSum / 40f);
+
+        // 2. Двигатель (20%): нормируем на реальный максимум бонуса
+        float engineScore = 0f;
+        if (engineDesign != null && engineDesign.isDeveloped)
+            engineScore = Mathf.Clamp01(engineDesign.GetDemandBonus()
+                / Mathf.Max(0.001f, engineDesign.GetDemandBonusMax()));
+
+
+        // 3. Интерьер (20%): бонус к спросу 0..0.2
+        float interiorScore = 0f;
+        if (interiorConfig != null)
+            interiorScore = Mathf.Clamp01(interiorConfig.GetDemandBonus() / 0.2f);
+
+        // 4. Платформа (15%): уровень / maxLevel
+        float platformScore = 0f;
+        if (platform != null && platform.maxLevel > 0)
+            platformScore = Mathf.Clamp01(platform.currentLevel / (float)platform.maxLevel);
+
+        // 5. Уровень модели (10%): currentLevel / 5
+        float levelScore = Mathf.Clamp01(currentLevel / 5f);
+
+        // 6. Ценность (10%): насколько цена оправдана
+        float valueScore = 1f;
+        if (basePrice > 0 && currentPrice > 0)
+        {
+            float ratio = (float)currentPrice / basePrice;
+            valueScore = Mathf.Clamp01(1.5f - ratio * 0.5f);
+        }
+
+        float weighted = tuningScore   * 0.25f
+                    + engineScore   * 0.20f
+                    + interiorScore * 0.20f
+                    + platformScore * 0.15f
+                    + levelScore    * 0.10f
+                    + valueScore    * 0.10f;
+
+        return Mathf.Clamp(1f + weighted * 9f, 1f, 10f);
+    }
+
+    /// <summary>
+    /// Детализация рейтинга для UI (тултип, всплывашка).
+    /// Возвращает нормализованные 0..1 баллы по каждому компоненту.
+    /// </summary>
+    public (float tuning, float engine, float interior, float platform, float level, float value) GetRatingBreakdown()
+    {
+        int tuningSum = currentPower + currentEconomy + currentDesign + currentSafety;
+        float tuningScore = Mathf.Clamp01(tuningSum / 40f);
+
+        float engineScore = 0f;
+        if (engineDesign != null && engineDesign.isDeveloped)
+            engineScore = Mathf.Clamp01(engineDesign.GetDemandBonus()
+                / Mathf.Max(0.001f, engineDesign.GetDemandBonusMax()));
+
+        float interiorScore = 0f;
+        if (interiorConfig != null)
+            interiorScore = Mathf.Clamp01(interiorConfig.GetDemandBonus() / 0.2f);
+
+        float platformScore = 0f;
+        if (platform != null && platform.maxLevel > 0)
+            platformScore = Mathf.Clamp01(platform.currentLevel / (float)platform.maxLevel);
+
+        float levelScore = Mathf.Clamp01(currentLevel / 5f);
+
+        float valueScore = 1f;
+        if (basePrice > 0 && currentPrice > 0)
+        {
+            float ratio = (float)currentPrice / basePrice;
+            valueScore = Mathf.Clamp01(1.5f - ratio * 0.5f);
+        }
+
+        return (tuningScore, engineScore, interiorScore, platformScore, levelScore, valueScore);
+    }
+
+    /// <summary>Звёздный рейтинг 1–5 (для отображения в карточке).</summary>
+    public int GetStarRating(float priceModifier)
+    {
+        return Mathf.Clamp(Mathf.RoundToInt(CalculateRating(priceModifier) / 2f), 1, 5);
     }
 
     public int GetModifiedProductionCost(float costModifier)
@@ -332,7 +423,8 @@ public class CarBlueprint : ScriptableObject
                     levels[currentLevel - 1].demandMultiplier = 1f;
             }
 
-            return baseDemand * newsMultiplier;
+            return baseDemand * newsMultiplier
+                * (CarReviewManager.Instance?.GetReviewDemandModifier(this) ?? 1f);
         }
     }
 }

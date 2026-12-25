@@ -45,6 +45,21 @@ public class EngineDesign : ScriptableObject
     public float GetDemandBonus() =>
         CurrentPowerBonus * 0.5f + CurrentReliabilityBonus * 0.5f + CurrentEconomyBonus * 0.3f;
 
+    
+        /// <summary>Максимально достижимый бонус к спросу по заявленным массивам бонусов.</summary>
+    public float GetDemandBonusMax()
+    {
+        float maxP = 0f, maxE = 0f, maxR = 0f;
+        if (powerBonus != null)
+            foreach (var v in powerBonus) maxP = Mathf.Max(maxP, v);
+        if (economyBonus != null)
+            foreach (var v in economyBonus) maxE = Mathf.Max(maxE, v);
+        if (reliabilityBonus != null)
+            foreach (var v in reliabilityBonus) maxR = Mathf.Max(maxR, v);
+        return maxP * 0.5f + maxR * 0.5f + maxE * 0.3f;
+    }
+
+
     /// <summary>Стоимость производства одного двигателя с учётом уровня.</summary>
     public float GetProductionCost() => baseProductionCost * (1f + currentLevel * 0.15f);
 

@@ -222,9 +222,12 @@ public class WarehouseManager : MonoBehaviour
     {
         if (entry?.blueprint == null) return 0;
 
+        if (ServiceRegistry.TryResolve<CarCostCalculator>(out var calc))
+            return calc.GetModifiedPrice(entry.blueprint, entry.trimName);
+
+        // Fallback до регистрации сервиса
         int basePrice = entry.blueprint.GetModifiedPrice(
             CarCompanyManager.Instance.EconomyManager.TotalPriceModifier);
-
         float trimMult = GetTrimPriceMultiplier(entry.blueprint, entry.trimName);
         return Mathf.RoundToInt(basePrice * trimMult);
     }
@@ -247,11 +250,17 @@ public class WarehouseManager : MonoBehaviour
     public int SellAllCarsOfModel(CarBlueprint car)
     {
         if (car == null) return 0;
-        int total = GetCarCount(car);
+
+        // Выручка по партиям: каждая продаётся по цене своей комплектации
+        int total = 0;
+        double totalMoney = 0f;
+        foreach (var e in carStock.Where(e => e.blueprint == car))
+        {
+            total += e.count;
+            totalMoney += (double)e.count * GetUnitPriceForEntry(e);
+        }
         if (total == 0) return 0;
 
-        int price = car.GetModifiedPrice(CarCompanyManager.Instance.EconomyManager.TotalPriceModifier);
-        double totalMoney = (double)total * price;
         CarCompanyManager.Instance.EconomyManager.AddMoney(totalMoney);
 
         carStock.RemoveAll(e => e.blueprint == car);
@@ -265,22 +274,23 @@ public class WarehouseManager : MonoBehaviour
         int toSell = Mathf.Min(GetCarCount(car), count);
         if (toSell == 0) return 0;
 
-        int price = car.GetModifiedPrice(CarCompanyManager.Instance.EconomyManager.TotalPriceModifier);
-        double total = (double)toSell * price;
-        CarCompanyManager.Instance.EconomyManager.AddMoney(total);
-
+        // Считаем выручку по партиям и одновременно списываем
+        double totalMoney = 0f;
         int remaining = toSell;
         for (int i = carStock.Count - 1; i >= 0 && remaining > 0; i--)
         {
             var e = carStock[i];
             if (e.blueprint != car) continue;
             int take = Mathf.Min(e.count, remaining);
+            totalMoney += (double)take * GetUnitPriceForEntry(e);
             e.count -= take;
             remaining -= take;
             if (e.count <= 0) carStock.RemoveAt(i);
         }
 
-        UIManager.Instance?.ShowNotification($"Продано {toSell} {car.GetDisplayName()} за ${total:F0}");
+        CarCompanyManager.Instance.EconomyManager.AddMoney(totalMoney);
+
+        UIManager.Instance?.ShowNotification($"Продано {toSell} {car.GetDisplayName()} за ${totalMoney:F0}");
         return toSell;
     }
 
@@ -317,11 +327,10 @@ public class WarehouseManager : MonoBehaviour
         }
         int cost = 10 * count;
         var economy = CarCompanyManager.Instance.EconomyManager;
-        if (economy.Money < cost) { UIManager.Instance?.ShowNotification($"Не хватает денег! Нужно ${cost}"); return false; }
-        if (economy.EngineerCount < 1) { UIManager.Instance?.ShowNotification("Нужен хотя бы 1 инженер для производства деталей!"); return false; }
-        if (economy.ConveyorLevel < 1) { UIManager.Instance?.ShowNotification("Нужен хотя бы 1 уровень конвейера!"); return false; }
+        if (!economy.SpendMoney(cost)) { UIManager.Instance?.ShowNotification($"Не хватает денег! Нужно ${cost}"); return false; }
+        if (economy.EngineerCount < 1) { UIManager.Instance?.ShowNotification("Нужен хотя бы 1 инженер для производства деталей!"); economy.AddMoney(cost); return false; }
+        if (economy.ConveyorLevel < 1) { UIManager.Instance?.ShowNotification("Нужен хотя бы 1 уровень конвейера!"); economy.AddMoney(cost); return false; }
 
-        economy.Money -= cost;
         AddParts(type, count);
         UIManager.Instance?.UpdateMoneyLabels();
         UIManager.Instance?.UpdateWarehouseLabels();

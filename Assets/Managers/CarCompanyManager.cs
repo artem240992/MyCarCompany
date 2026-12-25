@@ -181,7 +181,10 @@ public class CarCompanyManager : MonoBehaviour
         if (EngineManager.Instance != null) ServiceRegistry.Register(EngineManager.Instance);
         if (InnovationDepartment.Instance != null) ServiceRegistry.Register(InnovationDepartment.Instance);
 
+        ServiceRegistry.Register(new CarReviewManager());
+
         Debug.Log("[CarCompanyManager] Сервисы зарегистрированы в ServiceRegistry");
+        
     }
 
     private void Start()

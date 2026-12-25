@@ -150,7 +150,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: GameCode::LoadingScreen
   nextSceneName: MainMenu2
   gameTitle: "\u041C\u041E\u0419 \u0410\u0412\u0422\u041E\u0417\u0410\u0412\u041E\u0414"
-  version: v1.60.0
+  version: v1.60.15
+  finalCrawlTime: 10
   minDisplayTime: 2
   fakeLoadTime: 6
   tipInterval: 4.5

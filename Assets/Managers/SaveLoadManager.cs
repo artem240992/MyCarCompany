@@ -71,6 +71,10 @@ public class SaveLoadManager : MonoBehaviour
         InnovationDepartment.Instance?.FillSaveData(data);
         EngineManager.Instance?.FillSaveData(data);
 
+        // 🆕 ОТЗЫВЫ: отзывы, ответы компании, goodwill, пресса, жалобы
+        if (CarReviewManager.Instance != null)
+            data.reviewsState = CarReviewManager.Instance.CaptureState();
+
         var ui = CarCompanyManager.Instance.UIManager;
         if (ui != null)
             data.difficulty = (int)ui.GetCurrentDifficulty();
@@ -90,7 +94,7 @@ public class SaveLoadManager : MonoBehaviour
         Debug.Log($"Игра сохранена в слот {slot} ({GetSavePath(slot)})");
     }
 
-        public void LoadGame(int slot = -1)
+    public void LoadGame(int slot = -1)
     {
         if (DemoManager.IsDemoBuild)
         {
@@ -158,6 +162,12 @@ public class SaveLoadManager : MonoBehaviour
         InvestmentManager.Instance?.LoadFromSave(data);
         InnovationDepartment.Instance?.LoadFromSave(data);
 
+        // 🆕 ОТЗЫВЫ: восстанавливаем до первого обновления UI-карточек.
+        // Отзывы привязаны к имени машины (строке), поэтому порядок с машинами
+        // не критичен — важна только проверка на null для старых сейвов.
+        if (CarReviewManager.Instance != null && data.reviewsState != null)
+            CarReviewManager.Instance.RestoreState(data.reviewsState);
+
         var ui = CarCompanyManager.Instance?.UIManager;
         if (ui != null)
         {
@@ -215,6 +225,10 @@ public class SaveLoadManager : MonoBehaviour
         InvestmentManager.Instance?.LoadFromSave(new SaveData());
         InnovationDepartment.Instance?.ResetDepartment();   // 🆕
         EngineManager.Instance?.ResetEngines();
+
+        // 🆕 ОТЗЫВЫ: чистим отзывы, goodwill, прессу и жалобы —
+        // иначе старые рейтинги перетекут в новую партию
+        CarReviewManager.Instance?.ResetState();
 
         TutorialManager.Instance?.ResetProgress();
 

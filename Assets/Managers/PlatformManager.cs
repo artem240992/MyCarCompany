@@ -148,6 +148,10 @@ public class PlatformManager : MonoBehaviour
         if (economy == null || !economy.SpendMoney(cost)) return false;
 
         platform.currentLevel++;
+        // Апгрейд реально произошёл: жалобы на надёжность снимаем у всех машин платформы
+        foreach (var c in GetModelsOnPlatform(platform))
+            CarReviewManager.Instance?.ClearReliabilityComplaints(c.carName);
+
         CarCompanyManager.Instance?.UIManager?.ShowNotification(
             $"Платформа «{platform.platformName}» улучшена до уровня {platform.currentLevel}!");
 

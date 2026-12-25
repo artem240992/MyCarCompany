@@ -25,39 +25,55 @@ public class StaffWindowController : WindowController
             return;
         }
 
+        // 🆕 Сводка по зарплате
+        int totalSalary = eco.GetTotalMonthlySalary();
+        var totalLabel = new Label(
+            $"💼 Общая зарплата: ${totalSalary}/мес  (${totalSalary * 12}/год)");
+        totalLabel.style.fontSize = 14;
+        totalLabel.style.color = new Color(1f, 0.8f, 0.3f);
+        totalLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+        totalLabel.style.marginBottom = 10;
+        _container.Add(totalLabel);
+
         _container.Add(BuildCard("🎨 Дизайнеры", eco.DesignerCount,
             "Увеличивают рейтинг машин", eco.DesignBonus * 100f,
             () => { eco.HireDesigner(); Refresh(); },
             () => { eco.FireDesigner(); Refresh(); },
-            Mathf.RoundToInt((200 + eco.DesignerCount * 100) * eco.CostMultiplier)));
+            Mathf.RoundToInt((200 + eco.DesignerCount * 100) * eco.CostMultiplier),
+            eco.GetMonthlySalaryForDesigner()));
 
         _container.Add(BuildCard("📢 Маркетологи", eco.MarketerCount,
             "Усиливают эффект рекламы", eco.MarketingBonus * 100f,
             () => { eco.HireMarketer(); Refresh(); },
             () => { eco.FireMarketer(); Refresh(); },
-            Mathf.RoundToInt((150 + eco.MarketerCount * 80) * eco.CostMultiplier)));
+            Mathf.RoundToInt((150 + eco.MarketerCount * 80) * eco.CostMultiplier),
+            eco.GetMonthlySalaryForMarketer()));
 
         _container.Add(BuildCard("👔 Менеджеры", eco.ManagerCount,
             "Автопроизводство деталей", 0f,
             () => { eco.HireManager(); Refresh(); },
             () => { eco.FireManager(); Refresh(); },
-            Mathf.RoundToInt((500 + eco.ManagerCount * 300) * eco.CostMultiplier)));
+            Mathf.RoundToInt((500 + eco.ManagerCount * 300) * eco.CostMultiplier),
+            eco.GetMonthlySalaryForManager()));
 
         _container.Add(BuildCard("🔧 Инженеры", eco.EngineerCount,
             "Пассивный доход + ускорение разработки (3 инж. = −1 мес.)", 0f,
             () => { eco.HireEngineer(); Refresh(); },
             () => { eco.FireEngineer(); Refresh(); },
-            Mathf.RoundToInt((40 + eco.EngineerCount * 15) * eco.CostMultiplier)));
+            Mathf.RoundToInt((40 + eco.EngineerCount * 15) * eco.CostMultiplier),
+            eco.GetMonthlySalaryForEngineer()));
 
         _container.Add(BuildCard("🔬 Учёные", eco.ScientistCount,
             "🔴 ОБЯЗАТЕЛЬНЫ для бесплатной разработки. Каждый учёный: −1 месяц к сроку.", 0f,
             () => { eco.HireScientist(); Refresh(); },
             () => { eco.FireScientist(); Refresh(); },
-            Mathf.RoundToInt((400 + eco.ScientistCount * 200) * eco.CostMultiplier)));
+            Mathf.RoundToInt((400 + eco.ScientistCount * 200) * eco.CostMultiplier),
+            eco.GetMonthlySalaryForScientist()));
     }
 
     private VisualElement BuildCard(string title, int count, string desc,
-        float bonusPercent, System.Action onHire, System.Action onFire, int hireCost)
+        float bonusPercent, System.Action onHire, System.Action onFire,
+        int hireCost, int monthlySalary)
     {
         var card = new VisualElement();
         card.style.backgroundColor = IsDarkTheme ? new Color(0.18f, 0.18f, 0.18f) : new Color(0.95f, 0.95f, 0.95f);
@@ -106,6 +122,14 @@ public class StaffWindowController : WindowController
             bonusLabel.style.marginTop = 3;
             card.Add(bonusLabel);
         }
+
+        // 🆕 Зарплата
+        var salaryLabel = new Label(
+            $"💼 Зарплата: ${monthlySalary}/мес × {count} = ${monthlySalary * count}/мес");
+        salaryLabel.style.fontSize = 12;
+        salaryLabel.style.color = new Color(1f, 0.7f, 0.3f);
+        salaryLabel.style.marginTop = 3;
+        card.Add(salaryLabel);
 
         var actions = new VisualElement();
         actions.style.flexDirection = FlexDirection.Row;

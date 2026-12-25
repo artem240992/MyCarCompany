@@ -3,6 +3,11 @@ using System.Linq;
 
 public class CarCostCalculator
 {
+    // Маржа над себестоимостью для автоцены (когда игрок не назначил цену).
+    // Отдельная константа: basePriceMultiplier в EconomyManager занят инфляцией
+    // и уже входит в TotalPriceModifier — дублировать его здесь нельзя.
+    private const float DefaultMargin = 1.2f;
+
     private readonly EconomyManager _economy;
     private PlatformManager _platforms;
 
@@ -90,31 +95,68 @@ public class CarCostCalculator
         float discount = GetPlatformDiscount(car);
         float interiorCost = car.interiorConfig?.GetTotalCost() ?? 0f;
 
-        // 🆕 Двигатель: стоимость производства
+        // Двигатель: стоимость производства
         float engineCost = (car.engineDesign != null && car.engineDesign.isDeveloped)
             ? car.engineDesign.GetProductionCost()
             : 0f;
 
         // Интерьер не участвует в скидке платформы — это отдельная статья
-        return costWithOptions * (1f - discount) + interiorCost+ engineCost;;
+        return costWithOptions * (1f - discount) + interiorCost + engineCost;
     }
 
     public int GetModifiedPrice(CarBlueprint car)
     {
         if (car == null || _economy == null) return 0;
+        return ComputePrice(car, null);
+    }
 
-        int baseForPrice = (car.currentPrice != 0) ? car.currentPrice : car.basePrice;
-        float tuningPrice = baseForPrice * car.GetTuningPriceModifier();
-        float finalPrice = tuningPrice * _economy.TotalPriceModifier * car.GetDemandPriceModifier();
+    /// <summary>Цена с учётом конкретной комплектации (для партий склада).</summary>
+    public int GetModifiedPrice(CarBlueprint car, string trimName)
+    {
+        if (car == null || _economy == null) return 0;
+        return ComputePrice(car, trimName);
+    }
+
+    private int ComputePrice(CarBlueprint car, string trimNameOverride)
+    {
+        float trimMult = 1f;
+        if (trimNameOverride != null)
+        {
+            var trim = car.recipe != null && car.recipe.availableTrims != null
+                ? car.recipe.availableTrims.FirstOrDefault(t => t != null && t.trimName == trimNameOverride)
+                : null;
+            trimMult = trim != null ? trim.priceMultiplier : 1f;
+        }
+        else
+        {
+            GetOptionsCost(car, out trimMult);
+        }
+
+        // База — цена, назначенная игроком в конфигураторе; 0 = не задана,
+        // берём basePrice с маржей. currentPrice НИКТО не перезаписывает
+        // вычисленным значением — иначе вернётся петля.
+        int baseForPrice;
+        if (car.currentPrice != 0)
+        {
+            baseForPrice = car.currentPrice; // цену задал игрок — не трогаем
+        }
+        else
+        {
+            // Автоцена: себестоимость с маржей
+            baseForPrice = Mathf.RoundToInt(car.basePrice * DefaultMargin);
+        }
+
+        float finalPrice = baseForPrice * car.GetTuningPriceModifier() * trimMult * _economy.TotalPriceModifier;
 
         if (car.interiorConfig != null)
             finalPrice += car.interiorConfig.GetTotalCost() * 1.5f;
-        
-        // 🆕 Двигатель: бонус к цене
+
+        // Двигатель: бонус к цене
         if (car.engineDesign != null && car.engineDesign.isDeveloped)
             finalPrice *= 1f + car.engineDesign.GetPriceBonus();
 
-        if (car.isElectric && _economy.IsEvSubsidyActive) finalPrice *= 1.15f;
+        if (car.isElectric && _economy.IsEvSubsidyActive)
+            finalPrice *= 1.15f;
 
         return Mathf.RoundToInt(finalPrice);
     }

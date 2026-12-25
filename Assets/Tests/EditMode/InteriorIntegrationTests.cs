@@ -21,7 +21,10 @@ public class InteriorIntegrationTests
         _economy.basePriceMultiplier = 1f;
 
         _calc = new CarCostCalculator(_economy);
+        ServiceRegistry.Register(_calc);   // 🆕 CarBlueprint теперь тоже видит этот калькулятор
     }
+
+
 
     [TearDown]
     public void TearDown()
@@ -30,12 +33,12 @@ public class InteriorIntegrationTests
         ServiceRegistry.Clear();
     }
 
-    private CarBlueprint MakeCar(int basePrice = 1000, int productionCost = 500)
+        private CarBlueprint MakeCar(int basePrice = 1000, int productionCost = 500)
     {
         var car = ScriptableObject.CreateInstance<CarBlueprint>();
         car.carName = "TestCar";
         car.basePrice = basePrice;
-        car.currentPrice = basePrice;
+        car.currentPrice = 0;      // цена не назначена → работает автоцена basePrice × 1.2
         car.productionCost = productionCost;
         car.demandMultiplier = 1f;
         car.newsMultiplier = 1f;
@@ -43,6 +46,7 @@ public class InteriorIntegrationTests
         car.interiorConfig = new InteriorConfig();
         return car;
     }
+
 
     // ---------- CarBlueprint.GetModifiedPrice: наценка на интерьер ----------
 

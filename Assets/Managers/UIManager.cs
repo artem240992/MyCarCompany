@@ -137,6 +137,8 @@ public partial class UIManager : MonoBehaviour
     private VisualElement carConfiguratorOverlay;
     private ScrollView carConfiguratorContainer;
     private CarBlueprint currentConfigCar;
+    private string _lastConfigFingerprint;
+
 
     // ---- Персонал ----
     private VisualElement staffOverlay;
@@ -1309,6 +1311,32 @@ private int GetTechPageIndex(string techName, string bulkName, string upgradeNam
             ContractManager.Instance.OnContractsChanged += RefreshContractsUI;
         BuildEmblemSelectorButton(uiDoc.rootVisualElement);
 
+        if (CarReviewManager.Instance != null)
+        {
+            CarReviewManager.Instance.SetUi(this);
+            CarReviewManager.Instance.SetCarProvider(
+                () => carCards.Where(c => c.car != null).Select(c => c.car));
+            CarReviewManager.Instance.SetEconomySource(() => economy.TotalPriceModifier);
+        }
+
+
+    }
+
+        private string GetConfigFingerprint(CarBlueprint car)
+    {
+        if (car == null) return string.Empty;
+
+        string tuningPart = string.Join("|", tuningParamNames
+            .Select(p => $"{p}={GetCurrentTuning(car, p)}"));
+
+        return string.Join(";",
+            car.selectedTrimName,
+            car.selectedTransmission,
+            car.engineDesign != null ? car.engineDesign.engineName : "std",
+            string.Join("+", car.selectedOptionNames ?? new System.Collections.Generic.List<string>()),
+            tuningPart,
+            ColorUtility.ToHtmlStringRGB(car.bodyColor),
+            car.hasTint ? "1" : "0");
     }
 
 
@@ -1316,15 +1344,22 @@ private int GetTechPageIndex(string techName, string bulkName, string upgradeNam
     private void ApplyConfigurator()
     {
         if (currentConfigCar == null) return;
-        
-        // Здесь сохраняются изменения (сейчас просто обновляет UI)
+
+        // Конфигурация изменилась с момента открытия окна — рынок реагирует новыми отзывами
+        if (CarReviewManager.Instance != null && _lastConfigFingerprint != GetConfigFingerprint(currentConfigCar))
+        {
+            CarReviewManager.Instance.OnModificationReleased(currentConfigCar);
+            _lastConfigFingerprint = GetConfigFingerprint(currentConfigCar);
+        }
+
         UpdateCarCards();
         demand.UpdateDemand();
         UpdateMoneyLabels();
-        
+
         ShowNotification($"Настройки для {currentConfigCar.GetDisplayName()} применены.");
         CloseConfigurator();
     }
+
     
 
     public void OpenEngineConstructor()
@@ -1386,7 +1421,19 @@ private int GetTechPageIndex(string techName, string bulkName, string upgradeNam
 
 
 
-    private (float cost, float price, float profit) CalculateCurrentStats(CarBlueprint car)
+    private void HandleRespondRequested(string carName, int reviewIdx)
+    {
+        var options = CarReviewManager.Instance.GetResponseOptions();
+
+        // Если в проекте есть общий механизм выбора (ShowChoiceDialog и т.п.) — используй его.
+        // Ниже заготовка под UI Toolkit: мини-панель с тремя кнопками.
+        // По выбору пользователя:
+        // CarReviewManager.Instance.RespondToReview(carName, reviewIdx, optionIdx);
+        // затем перерисовать секцию отзывов (RefreshCarList или локальная пересборка секции).
+    }
+
+
+    public (float cost, float price, float profit) CalculateCurrentStats(CarBlueprint car)
     {
         if (car == null) return (0f, 0, 0f);
 
@@ -1402,491 +1449,543 @@ private int GetTechPageIndex(string techName, string bulkName, string upgradeNam
 
         var stats = calculator.GetStats(car);
 
-        float trimMult = 1f;
-        calculator.GetOptionsCost(car, out trimMult);
+        // trimMult уже учтён внутри GetModifiedPrice — повторно не умножаем
+        Debug.Log($"[Calc] итоговая цена={stats.price} (назначено {car.currentPrice})");
 
-        return (stats.cost, Mathf.RoundToInt(stats.price * trimMult), stats.profit);
+        return (stats.cost, stats.price, stats.profit);
     }
+
 
     // Метод открытия (вызывать по кнопке "Настроить" из карточки машины)
         public void OpenConfigurator(CarBlueprint car)
-{
-    if (car == null || carConfiguratorOverlay == null) return;
-    currentConfigCar = car;
-
-    CloseMenuWindow();
-    HideAllOverlays();
-    menuContainer.style.display = DisplayStyle.None;
-    mainPanel.style.display = DisplayStyle.None;
-    AnimateWindowOpen(carConfiguratorOverlay);
-
-    var title = carConfiguratorOverlay.Q<Label>("ConfiguratorTitle");
-    if (title != null) title.text = $"Настройка: {car.GetDisplayName()}";
-
-    carConfiguratorContainer.Clear();
-
-    // ---------- Палитра ----------
-    Color bg        = isDarkTheme ? new Color(0.16f, 0.17f, 0.19f) : Color.white;
-    Color border    = isDarkTheme ? new Color(0.28f, 0.30f, 0.33f) : new Color(0.88f, 0.88f, 0.90f);
-    Color panelBg   = isDarkTheme ? new Color(0.20f, 0.21f, 0.24f) : new Color(0.96f, 0.97f, 0.98f);
-    Color accentBg  = isDarkTheme ? new Color(0.22f, 0.26f, 0.34f) : new Color(0.91f, 0.94f, 1f);
-    Color textMain  = isDarkTheme ? Color.white : new Color(0.12f, 0.13f, 0.15f);
-    Color textMuted = isDarkTheme ? new Color(0.62f, 0.64f, 0.66f) : new Color(0.45f, 0.47f, 0.50f);
-    Color accent    = isDarkTheme ? new Color(1f, 0.85f, 0.3f) : new Color(0.75f, 0.52f, 0.05f);
-    Color btnSec    = isDarkTheme ? new Color(0.27f, 0.29f, 0.33f) : new Color(0.93f, 0.94f, 0.95f);
-    Color green     = new Color(0.30f, 0.72f, 0.40f);
-    Color greenBg   = isDarkTheme ? new Color(0.12f, 0.22f, 0.14f) : new Color(0.88f, 0.96f, 0.90f);
-
-    // ---------- Локальные функции ----------
-
-    // Обновление итогов (вместо повторных Q-поисков в каждом обработчике)
-    void RefreshStats()
     {
-        var s = CalculateCurrentStats(car);
-        var hCost = carConfiguratorOverlay.Q<Label>("ConfigCostLabel");
-        var hProfit = carConfiguratorOverlay.Q<Label>("ConfigProfitLabel");
-        if (hCost != null) hCost.text = $"Себестоимость: ${s.cost:F0}";
-        if (hProfit != null) hProfit.text = $"Чистая прибыль: ${s.profit:F0}";
-    }
+        if (car == null || carConfiguratorOverlay == null) return;
+        currentConfigCar = car;
+        currentConfigCar = car;
+        _lastConfigFingerprint = GetConfigFingerprint(car);
 
 
-    VisualElement Section(string caption)
-    {
-        var section = new VisualElement();
-        section.style.marginBottom = 12;
-        if (!string.IsNullOrEmpty(caption))
+        CloseMenuWindow();
+        HideAllOverlays();
+        menuContainer.style.display = DisplayStyle.None;
+        mainPanel.style.display = DisplayStyle.None;
+        AnimateWindowOpen(carConfiguratorOverlay);
+
+        var title = carConfiguratorOverlay.Q<Label>("ConfiguratorTitle");
+        if (title != null) title.text = $"Настройка: {car.GetDisplayName()}";
+
+        carConfiguratorContainer.Clear();
+        Debug.Log($"[Config] начало построения, car={car.carName}");
+
+        // ---------- Палитра ----------
+        Color bg        = isDarkTheme ? new Color(0.16f, 0.17f, 0.19f) : Color.white;
+        Color border    = isDarkTheme ? new Color(0.28f, 0.30f, 0.33f) : new Color(0.88f, 0.88f, 0.90f);
+        Color panelBg   = isDarkTheme ? new Color(0.20f, 0.21f, 0.24f) : new Color(0.96f, 0.97f, 0.98f);
+        Color accentBg  = isDarkTheme ? new Color(0.22f, 0.26f, 0.34f) : new Color(0.91f, 0.94f, 1f);
+        Color textMain  = isDarkTheme ? Color.white : new Color(0.12f, 0.13f, 0.15f);
+        Color textMuted = isDarkTheme ? new Color(0.62f, 0.64f, 0.66f) : new Color(0.45f, 0.47f, 0.50f);
+        Color accent    = isDarkTheme ? new Color(1f, 0.85f, 0.3f) : new Color(0.75f, 0.52f, 0.05f);
+        Color btnSec    = isDarkTheme ? new Color(0.27f, 0.29f, 0.33f) : new Color(0.93f, 0.94f, 0.95f);
+        Color green     = new Color(0.30f, 0.72f, 0.40f);
+        Color greenBg   = isDarkTheme ? new Color(0.12f, 0.22f, 0.14f) : new Color(0.88f, 0.96f, 0.90f);
+
+        // ---------- Локальные функции ----------
+
+        // Обновление итогов (вместо повторных Q-поисков в каждом обработчике)
+        void RefreshStats()
         {
-            var cap = new Label(caption);
-            cap.style.fontSize = 13;
-            cap.style.unityFontStyleAndWeight = FontStyle.Bold;
-            cap.style.color = textMain;
-            cap.style.marginBottom = 6;
-            section.Add(cap);
+            var s = CalculateCurrentStats(car);
+            Debug.Log($"[Stats] назначено={car.currentPrice:F0} итог={s.price:F0} себест={s.cost:F0} " +
+                      $"тюнинг={string.Join(",", tuningParamNames.Select(p => GetCurrentTuning(car, p)))} " +
+                      $"опций={car.selectedOptionNames.Count} двиг={(car.engineDesign != null ? car.engineDesign.engineName : "станд.")}");
+            var hCost = carConfiguratorOverlay.Q<Label>("ConfigCostLabel");
+
+            var hCurrent = carConfiguratorOverlay.Q<Label>("ConfigCurrentPriceLabel");
+            if (hCurrent != null)
+                hCurrent.style.color = car.currentPrice < s.cost
+                    ? new Color(0.95f, 0.35f, 0.35f)   // продажа ниже себестоимости
+                    : accent;
+            var hProfit = carConfiguratorOverlay.Q<Label>("ConfigProfitLabel");
+            if (hCost != null) hCost.text = $"Себестоимость: ${s.cost:F0}";
+            if (hProfit != null)
+            {
+                hProfit.text = $"Чис. приб.: ${s.profit:F0}";
+                hProfit.style.color = s.profit > 0
+                    ? new Color(0.45f, 0.85f, 0.50f)   // зелёный
+                    : new Color(0.95f, 0.35f, 0.35f);  // красный
+            }
+
+            var hFinal = carConfiguratorOverlay.Q<Label>("ConfigFinalPriceLabel");
+            if (hFinal != null)
+            {
+                hFinal.text = $"Итог: ${s.price:F0}";
+                hFinal.style.color = Mathf.Abs(s.price - car.currentPrice) > car.currentPrice * 0.5f
+                    ? new Color(0.95f, 0.75f, 0.35f)   // итог сильно отошёл от назначенной
+                    : textMain;
+                hFinal.tooltip = $"Назначено: ${car.currentPrice:F0}\nИтог с тюнингом, опциями, двигателем, интерьером и субсидиями: ${s.price:F0}";
+            }
         }
-        return section;
-    }
 
-    VisualElement Panel(Color bgColor)
-    {
-        var panel = new VisualElement();
-        panel.style.backgroundColor = bgColor;
-        panel.style.paddingTop = 10; panel.style.paddingBottom = 10;
-        panel.style.paddingLeft = 14; panel.style.paddingRight = 14;
-        panel.style.borderTopLeftRadius = 10; panel.style.borderTopRightRadius = 10;
-        panel.style.borderBottomLeftRadius = 10; panel.style.borderBottomRightRadius = 10;
-        panel.style.borderBottomWidth = 1; panel.style.borderTopWidth = 1;
-        panel.style.borderLeftWidth = 1; panel.style.borderRightWidth = 1;
-        panel.style.borderBottomColor = border; panel.style.borderTopColor = border;
-        panel.style.borderLeftColor = border; panel.style.borderRightColor = border;
-        return panel;
-    }
-
-    VisualElement Row() // строка "подпись | контрол"
-    {
-        var row = new VisualElement();
-        row.style.flexDirection = FlexDirection.Row;
-        row.style.alignItems = Align.Center;
-        row.style.marginBottom = 8;
-        return row;
-    }
-
-    Label FieldCaption(string text)
-    {
-        var label = new Label(text);
-        label.style.width = 140;
-        label.style.flexShrink = 0;
-        label.style.fontSize = 12;
-        label.style.color = textMuted;
-        return label;
-    }
-
-    // ---------- Инициализация значений по умолчанию ----------
-    if (string.IsNullOrEmpty(car.selectedTransmission)) car.selectedTransmission = car.transmissionType;
-    if (car.recipe != null && car.recipe.availableTrims != null && car.recipe.availableTrims.Count > 0)
-    {
-        if (string.IsNullOrEmpty(car.selectedTrimName) || !car.recipe.availableTrims.Any(t => t.trimName == car.selectedTrimName))
+        VisualElement Section(string caption)
         {
-            car.selectedTrimName = car.recipe.availableTrims[0].trimName;
-            car.selectedOptionNames.Clear();
-            if (car.recipe.availableTrims[0].defaultOptions != null)
-                foreach (var opt in car.recipe.availableTrims[0].defaultOptions) car.selectedOptionNames.Add(opt.optionName);
+            var section = new VisualElement();
+            section.style.marginBottom = 12;
+            if (!string.IsNullOrEmpty(caption))
+            {
+                var cap = new Label(caption);
+                cap.style.fontSize = 13;
+                cap.style.unityFontStyleAndWeight = FontStyle.Bold;
+                cap.style.color = textMain;
+                cap.style.marginBottom = 6;
+                section.Add(cap);
+            }
+            return section;
         }
-    }
+
+        VisualElement Panel(Color bgColor)
+        {
+            var panel = new VisualElement();
+            panel.style.backgroundColor = bgColor;
+            panel.style.paddingTop = 10; panel.style.paddingBottom = 10;
+            panel.style.paddingLeft = 14; panel.style.paddingRight = 14;
+            panel.style.borderTopLeftRadius = 10; panel.style.borderTopRightRadius = 10;
+            panel.style.borderBottomLeftRadius = 10; panel.style.borderBottomRightRadius = 10;
+            panel.style.borderBottomWidth = 1; panel.style.borderTopWidth = 1;
+            panel.style.borderLeftWidth = 1; panel.style.borderRightWidth = 1;
+            panel.style.borderBottomColor = border; panel.style.borderTopColor = border;
+            panel.style.borderLeftColor = border; panel.style.borderRightColor = border;
+            return panel;
+        }
+
+        VisualElement Row() // строка "подпись | контрол"
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.marginBottom = 8;
+            return row;
+        }
+
+        Label FieldCaption(string text)
+        {
+            var label = new Label(text);
+            label.style.width = 140;
+            label.style.flexShrink = 0;
+            label.style.fontSize = 12;
+            label.style.color = textMuted;
+            return label;
+        }
+
+        // ---------- Инициализация значений по умолчанию ----------
+        if (string.IsNullOrEmpty(car.selectedTransmission)) car.selectedTransmission = car.transmissionType;
+        if (car.recipe != null && car.recipe.availableTrims != null && car.recipe.availableTrims.Count > 0)
+        {
+            if (string.IsNullOrEmpty(car.selectedTrimName) || !car.recipe.availableTrims.Any(t => t.trimName == car.selectedTrimName))
+            {
+                car.selectedTrimName = car.recipe.availableTrims[0].trimName;
+                car.selectedOptionNames.Clear();
+                if (car.recipe.availableTrims[0].defaultOptions != null)
+                    foreach (var opt in car.recipe.availableTrims[0].defaultOptions) car.selectedOptionNames.Add(opt.optionName);
+            }
+        }
 
         // ================= ЦЕНА =================
-    var priceSection = Panel(panelBg);
-    priceSection.style.flexDirection = FlexDirection.Row;
-    priceSection.style.alignItems = Align.Center;
-    priceSection.style.marginBottom = 12;
+        var priceSection = Panel(panelBg);
+        priceSection.style.flexDirection = FlexDirection.Row;
+        priceSection.style.alignItems = Align.Center;
+        priceSection.style.marginBottom = 12;
 
-    // Левая часть: подпись и степперы с ценой
-    var priceCap = new Label("Текущая цена");
-    priceCap.style.fontSize = 12;
-    priceCap.style.color = textMuted;
-    priceSection.Add(priceCap);
+        // Подпись слева
+        var priceCap = new Label("Текущая цена");
+        priceCap.style.fontSize = 12;
+        priceCap.style.color = textMuted;
+        priceSection.Add(priceCap);
 
-    Label currentPriceLbl = new Label($"${car.currentPrice}");
-    currentPriceLbl.style.fontSize = 17;
-    currentPriceLbl.style.unityFontStyleAndWeight = FontStyle.Bold;
-    currentPriceLbl.style.color = accent;
-    currentPriceLbl.style.minWidth = 80;
-    currentPriceLbl.style.unityTextAlign = TextAnchor.MiddleCenter;
+        // Стартовые показатели — нужны для начального текста «Итог»
+        var initialStats = CalculateCurrentStats(car);
 
-    Button decBtn = new Button(() =>
-    {
-        ChangeCarPrice(car, -Mathf.Max(10, car.currentPrice / 20));
-        currentPriceLbl.text = $"${car.currentPrice}";
-        RefreshStats();
-        UpdateCarCards();
-    });
-    decBtn.text = "−";
-    StyleStepper(decBtn, btnSec, textMain);
+        // Основная метка — НАЗНАЧЕННАЯ цена (то, что задал игрок)
+        Label currentPriceLbl = new Label($"${car.currentPrice:F0}");
 
-    Button incBtn = new Button(() =>
-    {
-        ChangeCarPrice(car, Mathf.Max(10, car.currentPrice / 20));
-        currentPriceLbl.text = $"${car.currentPrice}";
-        RefreshStats();
-        UpdateCarCards();
-    });
-    incBtn.text = "+";
-    StyleStepper(incBtn, btnSec, textMain);
+        currentPriceLbl.name = "ConfigCurrentPriceLabel";
+        currentPriceLbl.style.fontSize = 17;
+        currentPriceLbl.style.unityFontStyleAndWeight = FontStyle.Bold;
+        currentPriceLbl.style.color = accent;
+        currentPriceLbl.style.minWidth = 80;
+        currentPriceLbl.style.unityTextAlign = TextAnchor.MiddleCenter;
+        currentPriceLbl.tooltip = $"Назначенная цена (базовая): ${car.currentPrice:F0}\nИтог с модификаторами — см. метку «Итог» рядом";
 
-    priceSection.Add(decBtn);
-    priceSection.Add(currentPriceLbl);
-    priceSection.Add(incBtn);
+        // Итоговая цена рядом — чтобы расхождение было видно сразу
+        Label finalPriceLbl = new Label($"Итог: ${initialStats.price:F0}");
+        finalPriceLbl.name = "ConfigFinalPriceLabel";
+        finalPriceLbl.style.fontSize = 12;
+        finalPriceLbl.style.color = textMain;
+        finalPriceLbl.style.marginLeft = 6;
+        finalPriceLbl.tooltip = $"Назначено: ${car.currentPrice:F0}\nИтог с тюнингом, опциями, двигателем, интерьером и субсидиями: ${initialStats.price:F0}";
 
-    // ---- Правая часть: себестоимость и прибыль ----
-    var statsHeader = CalculateCurrentStats(car);
-
-    var costHeaderLbl = new Label($"Себестоимость: ${statsHeader.cost:F0}");
-    costHeaderLbl.name = "ConfigCostLabel"; // тот же name: RefreshStats и старые Q-поиски найдут его
-    costHeaderLbl.style.fontSize = 12;
-    costHeaderLbl.style.color = textMuted;
-    costHeaderLbl.style.marginLeft = 24;
-    costHeaderLbl.style.flexGrow = 1;
-    costHeaderLbl.style.unityTextAlign = TextAnchor.MiddleRight;
-    priceSection.Add(costHeaderLbl);
-
-    var profitHeaderLbl = new Label($"Чистая прибыль: ${statsHeader.profit:F0}");
-    profitHeaderLbl.name = "ConfigProfitLabel";
-    profitHeaderLbl.style.fontSize = 13;
-    profitHeaderLbl.style.unityFontStyleAndWeight = FontStyle.Bold;
-    profitHeaderLbl.style.color = new Color(0.45f, 0.85f, 0.50f);
-    profitHeaderLbl.style.marginLeft = 24;
-    profitHeaderLbl.style.unityTextAlign = TextAnchor.MiddleRight;
-    priceSection.Add(profitHeaderLbl);
-
-    carConfiguratorContainer.Add(priceSection);
-
-
-    // ================= ИНТЕРЬЕР =================
-    var interiorPanel = Panel(accentBg);
-    interiorPanel.style.flexDirection = FlexDirection.Row;
-    interiorPanel.style.alignItems = Align.Center;
-    interiorPanel.style.marginBottom = 12;
-
-    var interiorTitle = new Label("🚗 Интерьер:");
-    interiorTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
-    interiorTitle.style.fontSize = 12;
-    interiorTitle.style.color = textMain;
-    interiorTitle.style.marginRight = 10;
-    interiorPanel.Add(interiorTitle);
-
-    var interiorCfg = car.interiorConfig ?? new InteriorConfig();
-    var interiorSummary = new Label(interiorCfg.GetSummary());
-    interiorSummary.style.fontSize = 12;
-    interiorSummary.style.color = textMuted;
-    interiorSummary.style.flexGrow = 1;
-    interiorPanel.Add(interiorSummary);
-
-    Button interiorBtn = new Button(() => _interiorController?.Open(car));
-    interiorBtn.text = "Открыть салон";
-    interiorBtn.style.backgroundColor = new Color(0.35f, 0.55f, 0.90f);
-    interiorBtn.style.color = Color.white;
-    interiorBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
-    interiorBtn.style.fontSize = 12;
-    interiorBtn.style.height = 30;
-    interiorBtn.style.paddingLeft = 14; interiorBtn.style.paddingRight = 14;
-    interiorBtn.style.borderTopLeftRadius = 8; interiorBtn.style.borderTopRightRadius = 8;
-    interiorBtn.style.borderBottomLeftRadius = 8; interiorBtn.style.borderBottomRightRadius = 8;
-    interiorBtn.style.borderBottomWidth = 2;
-    interiorBtn.style.borderBottomColor = new Color(0.25f, 0.42f, 0.70f);
-    AddHover(interiorBtn, new Color(0.35f, 0.55f, 0.90f));
-    interiorPanel.Add(interiorBtn);
-
-    carConfiguratorContainer.Add(interiorPanel);
-
-    // ================= ДВИГАТЕЛЬ =================
-    var engineSection = Section("⚙️ Двигатель");
-    var enginePanel = Panel(panelBg);
-    enginePanel.style.flexDirection = FlexDirection.Row;
-    enginePanel.style.alignItems = Align.Center;
-
-    var developedEngines = EngineManager.Instance != null
-        ? EngineManager.Instance.GetDevelopedEngines()
-        : new List<EngineDesign>();
-    List<string> engineChoices = new List<string> { "Стандартный" };
-    foreach (var eng in developedEngines)
-        engineChoices.Add(eng.engineName);
-
-    int currentIdx = 0;
-    if (car.engineDesign != null)
-    {
-        int idx = engineChoices.IndexOf(car.engineDesign.engineName);
-        if (idx >= 0) currentIdx = idx;
-    }
-
-    DropdownField engineDropdown = new DropdownField(engineChoices, currentIdx);
-    engineDropdown.style.flexGrow = 1;
-    engineDropdown.RegisterValueChangedCallback(evt =>
-    {
-        if (evt.newValue == "Стандартный")
-            car.engineDesign = null;
-        else
-            car.engineDesign = EngineManager.Instance?.GetEngineByName(evt.newValue);
-
-        UpdateCarCards();
-        RefreshStats();
-    });
-    ApplyFieldStyle(engineDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : Color.white, textMain);
-    enginePanel.Add(engineDropdown);
-
-    engineSection.Add(enginePanel);
-    carConfiguratorContainer.Add(engineSection);
-
-    // ================= КОРОБКА И КОМПЛЕКТАЦИЯ =================
-    if (car.recipe != null)
-    {
-        var transSection = Section("📋 Комплектация");
-        var transPanel = Panel(panelBg);
-
-        // Коробка
-        var transRow = Row();
-        transRow.Add(FieldCaption("Коробка передач:"));
-
-        List<string> transOptions = new List<string>();
-        string[] allTrans = { "АКПП","MKPP","Робот", "Вариатор" };
-        string[] techNames = { "AKPP","MKPP", "ROBOT", "VARIATOR" };
-        for (int i = 0; i < allTrans.Length; i++)
-            if (tech.IsTechResearched(techNames[i])) transOptions.Add(allTrans[i]);
-        if (transOptions.Count == 0) transOptions.Add("АКПП");
-
-        DropdownField transDropdown = new DropdownField(transOptions, Mathf.Max(0, transOptions.IndexOf(car.selectedTransmission)));
-        transDropdown.style.flexGrow = 1;
-        transDropdown.RegisterValueChangedCallback(evt => { car.selectedTransmission = evt.newValue; });
-        ApplyFieldStyle(transDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : Color.white, textMain);
-        transRow.Add(transDropdown);
-        transPanel.Add(transRow);
-
-        // Комплектация
-        if (car.recipe.availableTrims != null && car.recipe.availableTrims.Count > 0)
+        Button decBtn = new Button(() =>
         {
-            var trimRow = Row();
-            trimRow.Add(FieldCaption("Комплектация:"));
+            ChangeCarPrice(car, -Mathf.Max(10, car.currentPrice / 20));
+            var s = CalculateCurrentStats(car);
+            currentPriceLbl.text = $"${car.currentPrice:F0}";
+            currentPriceLbl.tooltip = $"Назначенная цена (базовая): ${car.currentPrice:F0}";
+            finalPriceLbl.text = $"Итог: ${s.price:F0}";
+            finalPriceLbl.tooltip = $"Назначено: ${car.currentPrice:F0}\nИтог с тюнингом, опциями, двигателем, интерьером и субсидиями: ${s.price:F0}";
+            RefreshStats();
+            UpdateCarCards();
+        });
+        decBtn.text = "−";
+        StyleStepper(decBtn, btnSec, textMain);
 
-            List<string> trimNames = car.recipe.availableTrims.Select(t => t.trimName).ToList();
-            int trimIdx = trimNames.IndexOf(car.selectedTrimName);
-            if (trimIdx < 0) trimIdx = 0;
+        Button incBtn = new Button(() =>
+        {
+            ChangeCarPrice(car, Mathf.Max(10, car.currentPrice / 20));
+            var s = CalculateCurrentStats(car);
+            currentPriceLbl.text = $"${car.currentPrice:F0}";
+            currentPriceLbl.tooltip = $"Назначенная цена (базовая): ${car.currentPrice:F0}";
+            finalPriceLbl.text = $"Итог: ${s.price:F0}";
+            finalPriceLbl.tooltip = $"Назначено: ${car.currentPrice:F0}\nИтог с тюнингом, опциями, двигателем, интерьером и субсидиями: ${s.price:F0}";
+            RefreshStats();
+            UpdateCarCards();
+        });
+        incBtn.text = "+";
+        StyleStepper(incBtn, btnSec, textMain);
 
-            DropdownField trimDropdown = new DropdownField(trimNames, trimIdx);
-            trimDropdown.style.flexGrow = 1;
-            ApplyFieldStyle(trimDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : Color.white, textMain);
-            trimRow.Add(trimDropdown);
-            transPanel.Add(trimRow);
+        priceSection.Add(decBtn);
+        priceSection.Add(currentPriceLbl);
+        priceSection.Add(incBtn);
+        priceSection.Add(finalPriceLbl);
 
-            VisualElement optionsContainer = new VisualElement();
-            optionsContainer.style.marginTop = 4;
-            optionsContainer.style.paddingLeft = 140;
-            transPanel.Add(optionsContainer);
+        // ---- Правая часть: себестоимость и прибыль ----
+        var statsHeader = CalculateCurrentStats(car);
 
-            Action updateOptionsUI = () =>
-            {
-                optionsContainer.Clear();
-                var selectedTrim = car.recipe.availableTrims[trimDropdown.index];
+        var costHeaderLbl = new Label($"Себестоимость: ${statsHeader.cost:F0}");
+        costHeaderLbl.name = "ConfigCostLabel";
+        costHeaderLbl.style.fontSize = 12;
+        costHeaderLbl.style.color = textMuted;
+        costHeaderLbl.style.marginLeft = 24;
+        costHeaderLbl.style.flexGrow = 1;
+        costHeaderLbl.style.unityTextAlign = TextAnchor.MiddleRight;
+        priceSection.Add(costHeaderLbl);
 
-                if (car.selectedTrimName != selectedTrim.trimName)
-                {
-                    car.selectedTrimName = selectedTrim.trimName;
-                    car.selectedOptionNames.Clear();
-                    if (selectedTrim.defaultOptions != null)
-                        foreach (var opt in selectedTrim.defaultOptions) car.selectedOptionNames.Add(opt.optionName);
-                }
+        var profitHeaderLbl = new Label($"Чис. приб.: ${statsHeader.profit:F0}");
+        profitHeaderLbl.name = "ConfigProfitLabel";
+        profitHeaderLbl.style.fontSize = 13;
+        profitHeaderLbl.style.unityFontStyleAndWeight = FontStyle.Bold;
+        profitHeaderLbl.style.color = new Color(0.45f, 0.85f, 0.50f);
+        profitHeaderLbl.style.marginLeft = 24;
+        profitHeaderLbl.style.unityTextAlign = TextAnchor.MiddleRight;
+        priceSection.Add(profitHeaderLbl);
 
-                if (selectedTrim.availableOptions == null) return;
+        carConfiguratorContainer.Add(priceSection);
 
-                foreach (var option in selectedTrim.availableOptions)
-                {
-                    var optRow = new VisualElement();
-                    optRow.style.flexDirection = FlexDirection.Row;
-                    optRow.style.alignItems = Align.Center;
-                    optRow.style.marginBottom = 2;
+        // ================= ИНТЕРЬЕР =================
+        var interiorPanel = Panel(accentBg);
+        interiorPanel.style.flexDirection = FlexDirection.Row;
+        interiorPanel.style.alignItems = Align.Center;
+        interiorPanel.style.marginBottom = 12;
 
-                    Toggle optToggle = new Toggle();
-                    optToggle.value = car.selectedOptionNames.Contains(option.optionName);
-                    optToggle.RegisterValueChangedCallback(evt =>
-                    {
-                        if (evt.newValue && !car.selectedOptionNames.Contains(option.optionName))
-                            car.selectedOptionNames.Add(option.optionName);
-                        else if (!evt.newValue)
-                            car.selectedOptionNames.Remove(option.optionName);
-                        RefreshStats();
-                    });
-                    optRow.Add(optToggle);
+        var interiorTitle = new Label("🚗 Интерьер:");
+        interiorTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+        interiorTitle.style.fontSize = 12;
+        interiorTitle.style.color = textMain;
+        interiorTitle.style.marginRight = 10;
+        interiorPanel.Add(interiorTitle);
 
-                    var optLabel = new Label(option.optionName);
-                    optLabel.style.fontSize = 12;
-                    optLabel.style.color = textMain;
-                    optRow.Add(optLabel);
+        var interiorCfg = car.interiorConfig ?? new InteriorConfig();
+        var interiorSummary = new Label(interiorCfg.GetSummary());
+        interiorSummary.style.fontSize = 12;
+        interiorSummary.style.color = textMuted;
+        interiorSummary.style.flexGrow = 1;
+        interiorPanel.Add(interiorSummary);
 
-                    optionsContainer.Add(optRow);
-                }
-            };
+        Button interiorBtn = new Button(() => _interiorController?.Open(car));
+        interiorBtn.text = "Открыть салон";
+        interiorBtn.style.backgroundColor = new Color(0.35f, 0.55f, 0.90f);
+        interiorBtn.style.color = Color.white;
+        interiorBtn.style.unityFontStyleAndWeight = FontStyle.Bold;
+        interiorBtn.style.fontSize = 12;
+        interiorBtn.style.height = 30;
+        interiorBtn.style.paddingLeft = 14; interiorBtn.style.paddingRight = 14;
+        interiorBtn.style.borderTopLeftRadius = 8; interiorBtn.style.borderTopRightRadius = 8;
+        interiorBtn.style.borderBottomLeftRadius = 8; interiorBtn.style.borderBottomRightRadius = 8;
+        interiorBtn.style.borderBottomWidth = 2;
+        interiorBtn.style.borderBottomColor = new Color(0.25f, 0.42f, 0.70f);
+        AddHover(interiorBtn, new Color(0.35f, 0.55f, 0.90f));
+        interiorPanel.Add(interiorBtn);
 
-            trimDropdown.RegisterValueChangedCallback(evt =>
-            {
-                updateOptionsUI();
-                RefreshStats();
-            });
-            updateOptionsUI();
+        carConfiguratorContainer.Add(interiorPanel);
+
+        // ================= ДВИГАТЕЛЬ =================
+        var engineSection = Section("⚙️ Двигатель");
+        var enginePanel = Panel(panelBg);
+        enginePanel.style.flexDirection = FlexDirection.Row;
+        enginePanel.style.alignItems = Align.Center;
+
+        var developedEngines = EngineManager.Instance != null
+            ? EngineManager.Instance.GetDevelopedEngines()
+            : new List<EngineDesign>();
+        List<string> engineChoices = new List<string> { "Стандартный" };
+        foreach (var eng in developedEngines)
+            engineChoices.Add(eng.engineName);
+
+        int currentIdx = 0;
+        if (car.engineDesign != null)
+        {
+            int idx = engineChoices.IndexOf(car.engineDesign.engineName);
+            if (idx >= 0) currentIdx = idx;
         }
 
-        transSection.Add(transPanel);
-        carConfiguratorContainer.Add(transSection);
-    }
-
-        // ================= ТЮНИНГ + ЦВЕТ (компактно) =================
-    var finishingPanel = Panel(panelBg);
-    finishingPanel.style.marginBottom = 12;
-
-    var finishingCap = new Label("Финальные штрихи");
-    finishingCap.style.fontSize = 12;
-    finishingCap.style.unityFontStyleAndWeight = FontStyle.Bold;
-    finishingCap.style.color = textMuted;
-    finishingCap.style.marginBottom = 8;
-    finishingPanel.Add(finishingCap);
-
-    // ---- Слайдеры тюнинга: плотные строки ----
-    for (int i = 0; i < tuningParamNames.Length; i++)
-    {
-        string param = tuningParamNames[i];
-        string display = tuningParamDisplay[i];
-
-        var row = new VisualElement();
-        row.style.flexDirection = FlexDirection.Row;
-        row.style.alignItems = Align.Center;
-        row.style.marginBottom = 4;
-
-        Label pName = new Label(display);
-        pName.style.width = 110;
-        pName.style.flexShrink = 0;
-        pName.style.fontSize = 11;
-        pName.style.color = textMuted;
-        row.Add(pName);
-
-        SliderInt slider = new SliderInt();
-        slider.lowValue = 0;
-        slider.highValue = GetMaxTuning(car, param);
-        slider.value = GetCurrentTuning(car, param);
-        slider.style.flexGrow = 1;
-        slider.style.marginRight = 8;
-        row.Add(slider);
-
-        Label valLbl = new Label(GetCurrentTuning(car, param).ToString());
-        valLbl.style.width = 28;
-        valLbl.style.fontSize = 11;
-        valLbl.style.color = textMain;
-        valLbl.style.unityTextAlign = TextAnchor.MiddleRight;
-        valLbl.style.flexShrink = 0;
-        row.Add(valLbl);
-
-        Button upBtn = new Button(() =>
+        DropdownField engineDropdown = new DropdownField(engineChoices, currentIdx);
+        engineDropdown.style.flexGrow = 1;
+        engineDropdown.RegisterValueChangedCallback(evt =>
         {
-            tech.UpgradeTuning(car, param);
-            int v = GetCurrentTuning(car, param);
-            if (slider.highValue < v) slider.highValue = v;
-            slider.value = v;
-            valLbl.text = v.ToString();
-        });
-        upBtn.text = "↑";
-        upBtn.style.width = 24;
-        upBtn.style.height = 22;
-        upBtn.style.fontSize = 12;
-        upBtn.style.backgroundColor = btnSec;
-        upBtn.style.color = textMain;
-        upBtn.style.borderTopLeftRadius = 6; upBtn.style.borderTopRightRadius = 6;
-        upBtn.style.borderBottomLeftRadius = 6; upBtn.style.borderBottomRightRadius = 6;
-        AddHover(upBtn, btnSec);
-        row.Add(upBtn);
+            if (evt.newValue == "Стандартный")
+                car.engineDesign = null;
+            else
+                car.engineDesign = EngineManager.Instance?.GetEngineByName(evt.newValue);
 
-        slider.RegisterValueChangedCallback(evt =>
-        {
-            SetCurrentTuning(car, param, evt.newValue);
-            valLbl.text = evt.newValue.ToString();
             UpdateCarCards();
             RefreshStats();
         });
+        ApplyFieldStyle(engineDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : Color.white, textMain);
+        enginePanel.Add(engineDropdown);
 
-        finishingPanel.Add(row);
-    }
+        engineSection.Add(enginePanel);
+        carConfiguratorContainer.Add(engineSection);
 
-    // ---- Разделитель ----
-    var divider = new VisualElement();
-    divider.style.height = 1;
-    divider.style.backgroundColor = border;
-    divider.style.marginTop = 8; divider.style.marginBottom = 8;
-    finishingPanel.Add(divider);
-
-    // ---- Цвет: круглые свотчи + тонировка ----
-    var colorRow = new VisualElement();
-    colorRow.style.flexDirection = FlexDirection.Row;
-    colorRow.style.alignItems = Align.Center;
-
-    var colorCap = new Label("Цвет");
-    colorCap.style.width = 110;
-    colorCap.style.flexShrink = 0;
-    colorCap.style.fontSize = 11;
-    colorCap.style.color = textMuted;
-    colorRow.Add(colorCap);
-
-    List<VisualElement> swatches = new List<VisualElement>();
-    for (int i = 0; i < carColors.Length; i++)
-    {
-        int index = i;
-        var sw = new VisualElement();
-        sw.style.width = 22; sw.style.height = 22;
-        sw.style.marginRight = 6;
-        sw.style.backgroundColor = carColors[index];
-        sw.style.borderTopLeftRadius = 11; sw.style.borderTopRightRadius = 11;
-        sw.style.borderBottomLeftRadius = 11; sw.style.borderBottomRightRadius = 11;
-        sw.pickingMode = PickingMode.Position;
-        HighlightSwatch(sw, carColors[index] == car.bodyColor, false);
-
-        sw.RegisterCallback<ClickEvent>(_ =>
+        // ================= КОРОБКА И КОМПЛЕКТАЦИЯ =================
+        if (car.recipe != null)
         {
-            car.bodyColor = carColors[index];
-            UpdateCarCards();
-            foreach (var s2 in swatches)
-                HighlightSwatch(s2, s2.style.backgroundColor.value == carColors[index], false);
-        });
+            var transSection = Section("📋 Комплектация");
+            var transPanel = Panel(panelBg);
 
-        swatches.Add(sw);
-        colorRow.Add(sw);
+            // Коробка
+            var transRow = Row();
+            transRow.Add(FieldCaption("Коробка передач:"));
+
+            List<string> transOptions = new List<string>();
+            string[] allTrans = { "АКПП","MKPP","Робот", "Вариатор" };
+            string[] techNames = { "AKPP","MKPP", "ROBOT", "VARIATOR" };
+            for (int i = 0; i < allTrans.Length; i++)
+                if (tech.IsTechResearched(techNames[i])) transOptions.Add(allTrans[i]);
+            if (transOptions.Count == 0) transOptions.Add("АКПП");
+
+            DropdownField transDropdown = new DropdownField(transOptions, Mathf.Max(0, transOptions.IndexOf(car.selectedTransmission)));
+            transDropdown.style.flexGrow = 1;
+            transDropdown.RegisterValueChangedCallback(evt => { car.selectedTransmission = evt.newValue; });
+            ApplyFieldStyle(transDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : Color.white, textMain);
+            transRow.Add(transDropdown);
+            transPanel.Add(transRow);
+
+            // Комплектация
+            if (car.recipe.availableTrims != null && car.recipe.availableTrims.Count > 0)
+            {
+                var trimRow = Row();
+                trimRow.Add(FieldCaption("Комплектация:"));
+
+                List<string> trimNames = car.recipe.availableTrims.Select(t => t.trimName).ToList();
+                int trimIdx = trimNames.IndexOf(car.selectedTrimName);
+                if (trimIdx < 0) trimIdx = 0;
+
+                DropdownField trimDropdown = new DropdownField(trimNames, trimIdx);
+                trimDropdown.style.flexGrow = 1;
+                ApplyFieldStyle(trimDropdown, isDarkTheme ? new Color(0.25f, 0.25f, 0.25f) : Color.white, textMain);
+                trimRow.Add(trimDropdown);
+                transPanel.Add(trimRow);
+
+                VisualElement optionsContainer = new VisualElement();
+                optionsContainer.style.marginTop = 4;
+                optionsContainer.style.paddingLeft = 140;
+                transPanel.Add(optionsContainer);
+
+                Action updateOptionsUI = () =>
+                {
+                    optionsContainer.Clear();
+                    var selectedTrim = car.recipe.availableTrims[trimDropdown.index];
+
+                    if (car.selectedTrimName != selectedTrim.trimName)
+                    {
+                        car.selectedTrimName = selectedTrim.trimName;
+                        car.selectedOptionNames.Clear();
+                        if (selectedTrim.defaultOptions != null)
+                            foreach (var opt in selectedTrim.defaultOptions) car.selectedOptionNames.Add(opt.optionName);
+                    }
+
+                    if (selectedTrim.availableOptions == null) return;
+
+                    foreach (var option in selectedTrim.availableOptions)
+                    {
+                        var optRow = new VisualElement();
+                        optRow.style.flexDirection = FlexDirection.Row;
+                        optRow.style.alignItems = Align.Center;
+                        optRow.style.marginBottom = 2;
+
+                        Toggle optToggle = new Toggle();
+                        optToggle.value = car.selectedOptionNames.Contains(option.optionName);
+                        optToggle.RegisterValueChangedCallback(evt =>
+                        {
+                            if (evt.newValue && !car.selectedOptionNames.Contains(option.optionName))
+                                car.selectedOptionNames.Add(option.optionName);
+                            else if (!evt.newValue)
+                                car.selectedOptionNames.Remove(option.optionName);
+                            RefreshStats();
+                        });
+                        optRow.Add(optToggle);
+
+                        var optLabel = new Label(option.optionName);
+                        optLabel.style.fontSize = 12;
+                        optLabel.style.color = textMain;
+                        optRow.Add(optLabel);
+
+                        optionsContainer.Add(optRow);
+                    }
+                };
+
+                trimDropdown.RegisterValueChangedCallback(evt =>
+                {
+                    updateOptionsUI();
+                    RefreshStats();
+                });
+                updateOptionsUI();
+            }
+
+            transSection.Add(transPanel);
+            carConfiguratorContainer.Add(transSection);
+        }
+
+        // ================= ТЮНИНГ + ЦВЕТ (компактно) =================
+        var finishingPanel = Panel(panelBg);
+        finishingPanel.style.marginBottom = 12;
+
+        var finishingCap = new Label("Финальные штрихи");
+        finishingCap.style.fontSize = 12;
+        finishingCap.style.unityFontStyleAndWeight = FontStyle.Bold;
+        finishingCap.style.color = textMuted;
+        finishingCap.style.marginBottom = 8;
+        finishingPanel.Add(finishingCap);
+
+        // ---- Слайдеры тюнинга: плотные строки ----
+        for (int i = 0; i < tuningParamNames.Length; i++)
+        {
+            string param = tuningParamNames[i];
+            string display = tuningParamDisplay[i];
+
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            row.style.marginBottom = 4;
+
+            Label pName = new Label(display);
+            pName.style.width = 110;
+            pName.style.flexShrink = 0;
+            pName.style.fontSize = 11;
+            pName.style.color = textMuted;
+            row.Add(pName);
+
+            SliderInt slider = new SliderInt();
+            slider.lowValue = 0;
+            slider.highValue = GetMaxTuning(car, param);
+            slider.value = GetCurrentTuning(car, param);
+            slider.style.flexGrow = 1;
+            slider.style.marginRight = 8;
+            row.Add(slider);
+
+            Label valLbl = new Label(GetCurrentTuning(car, param).ToString());
+            valLbl.style.width = 28;
+            valLbl.style.fontSize = 11;
+            valLbl.style.color = textMain;
+            valLbl.style.unityTextAlign = TextAnchor.MiddleRight;
+            valLbl.style.flexShrink = 0;
+            row.Add(valLbl);
+
+            Button upBtn = new Button(() =>
+            {
+                tech.UpgradeTuning(car, param);
+                int v = GetCurrentTuning(car, param);
+                if (slider.highValue < v) slider.highValue = v;
+                slider.value = v;
+                valLbl.text = v.ToString();
+            });
+            upBtn.text = "↑";
+            upBtn.style.width = 24;
+            upBtn.style.height = 22;
+            upBtn.style.fontSize = 12;
+            upBtn.style.backgroundColor = btnSec;
+            upBtn.style.color = textMain;
+            upBtn.style.borderTopLeftRadius = 6; upBtn.style.borderTopRightRadius = 6;
+            upBtn.style.borderBottomLeftRadius = 6; upBtn.style.borderBottomRightRadius = 6;
+            AddHover(upBtn, btnSec);
+            row.Add(upBtn);
+
+            slider.RegisterValueChangedCallback(evt =>
+            {
+                SetCurrentTuning(car, param, evt.newValue);
+                valLbl.text = evt.newValue.ToString();
+                UpdateCarCards();
+                RefreshStats();
+            });
+
+            finishingPanel.Add(row);
+        }
+
+        // ---- Разделитель ----
+        var divider = new VisualElement();
+        divider.style.height = 1;
+        divider.style.backgroundColor = border;
+        divider.style.marginTop = 8; divider.style.marginBottom = 8;
+        finishingPanel.Add(divider);
+
+        // ---- Цвет: круглые свотчи + тонировка ----
+        var colorRow = new VisualElement();
+        colorRow.style.flexDirection = FlexDirection.Row;
+        colorRow.style.alignItems = Align.Center;
+
+        var colorCap = new Label("Цвет");
+        colorCap.style.width = 110;
+        colorCap.style.flexShrink = 0;
+        colorCap.style.fontSize = 11;
+        colorCap.style.color = textMuted;
+        colorRow.Add(colorCap);
+
+        List<VisualElement> swatches = new List<VisualElement>();
+        for (int i = 0; i < carColors.Length; i++)
+        {
+            int index = i;
+            var sw = new VisualElement();
+            sw.style.width = 22; sw.style.height = 22;
+            sw.style.marginRight = 6;
+            sw.style.backgroundColor = carColors[index];
+            sw.style.borderTopLeftRadius = 11; sw.style.borderTopRightRadius = 11;
+            sw.style.borderBottomLeftRadius = 11; sw.style.borderBottomRightRadius = 11;
+            sw.pickingMode = PickingMode.Position;
+            HighlightSwatch(sw, carColors[index] == car.bodyColor, false);
+
+            sw.RegisterCallback<ClickEvent>(_ =>
+            {
+                car.bodyColor = carColors[index];
+                UpdateCarCards();
+                foreach (var s2 in swatches)
+                    HighlightSwatch(s2, s2.style.backgroundColor.value == carColors[index], false);
+            });
+
+            swatches.Add(sw);
+            colorRow.Add(sw);
+        }
+
+        // Тонировка — справа, компактным переключателем
+        Toggle tintToggle = new Toggle("Тонировка");
+        tintToggle.style.marginLeft = 16;
+        tintToggle.style.fontSize = 11;
+        tintToggle.style.color = textMain;
+        tintToggle.value = car.hasTint;
+        tintToggle.RegisterValueChangedCallback(evt => { car.hasTint = evt.newValue; UpdateCarCards(); });
+        colorRow.Add(tintToggle);
+
+        finishingPanel.Add(colorRow);
+        carConfiguratorContainer.Add(CarReviewManager.Instance?.BuildReviewsSection(car, isDarkTheme));
+        carConfiguratorContainer.Add(finishingPanel);
     }
-
-    // Тонировка — справа, компактным переключателем
-    Toggle tintToggle = new Toggle("Тонировка");
-    tintToggle.style.marginLeft = 16;
-    tintToggle.style.fontSize = 11;
-    tintToggle.style.color = textMain;
-    tintToggle.value = car.hasTint;
-    tintToggle.RegisterValueChangedCallback(evt => { car.hasTint = evt.newValue; UpdateCarCards(); });
-    colorRow.Add(tintToggle);
-
-    finishingPanel.Add(colorRow);
-    carConfiguratorContainer.Add(finishingPanel);
-
-}
 
 // ---------- Хелперы конфигуратора ----------
 
@@ -3150,7 +3249,7 @@ private void HighlightSwatch(VisualElement sw, bool selected, bool dark)
         typeLabel.style.color = textMuted;
         metaRow.Add(typeLabel);
 
-        Label ratingLabelElement = new Label("★ --");
+        Label ratingLabelElement = new Label("☆☆☆☆☆ --");
         ratingLabelElement.style.fontSize = 11;
         ratingLabelElement.style.color = isDarkTheme ? new Color(1f, 0.8f, 0.2f) : new Color(0.75f, 0.52f, 0.05f);
         ratingLabelElement.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -3522,8 +3621,10 @@ public void UpdateCarCards()
         double finalProfit = profitBeforeTax * (1.0 - taxRate);   // считаем сами от той же цены
 
         // Диагностика: если расчётная цена и сохранённая разошлись — сообщим в Console
-        if (Mathf.Abs(stats.price - car.currentPrice) > 1f)
-            Debug.LogWarning($"[CarCard] {car.carName}: stats.price={stats.price:F0} ≠ currentPrice={car.currentPrice:F0}");
+        if (Mathf.Abs(stats.price - car.currentPrice) > car.currentPrice * 0.5f)
+            Debug.LogWarning($"[CarCard] {car.GetDisplayName()}: итоговая цена {stats.price:F0} сильно отличается от назначенной {car.currentPrice:F0} — проверьте конфигурацию");
+
+
 
         // Скидка от платформы (только для отображения в интерфейсе)
         float platformDiscount = 0f;
@@ -3590,7 +3691,11 @@ public void UpdateCarCards()
         if (cardData.ratingLabel != null)
         {
             float rating = car.CalculateRating(economy.TotalPriceModifier);
-            cardData.ratingLabel.text = $"★ {rating:F1}";
+            int stars = car.GetStarRating(economy.TotalPriceModifier);
+            string starsVisual = new string('★', stars) + new string('☆', 5 - stars);
+            cardData.ratingLabel.text = $"{starsVisual} {rating:F1}";
+            cardData.ratingLabel.tooltip = BuildRatingTooltip(car, economy.TotalPriceModifier);
+
             if (rating >= 8f) cardData.ratingLabel.style.color = new Color(0.2f, 0.9f, 0.2f);
             else if (rating >= 5f) cardData.ratingLabel.style.color = new Color(1f, 0.8f, 0.2f);
             else cardData.ratingLabel.style.color = new Color(1f, 0.3f, 0.3f);
@@ -3667,7 +3772,19 @@ private void UpdateCardEmblem(CarCardData cardData)
 }
 
 
-
+    private string BuildRatingTooltip(CarBlueprint car, float priceModifier)
+    {
+        if (car == null) return "";
+        var b = car.GetRatingBreakdown();
+        float rating = car.CalculateRating(priceModifier);
+        return $"Рейтинг: {rating:F1} / 10\n" +
+            $"🔧 Тюнинг: {b.tuning * 100:F0}%\n" +
+            $"⚙️ Двигатель: {b.engine * 100:F0}%\n" +
+            $"🚗 Интерьер: {b.interior * 100:F0}%\n" +
+            $"🏭 Платформа: {b.platform * 100:F0}%\n" +
+            $"📈 Уровень: {b.level * 100:F0}%\n" +
+            $"💰 Ценность: {b.value * 100:F0}%";
+    }
 
 private VisualElement emblemPanel;
 private Button emblemToggleBtn;

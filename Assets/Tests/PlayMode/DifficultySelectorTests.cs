@@ -90,7 +90,7 @@ public class DifficultySelectorTests
         go.AddComponent<DifficultySelector>();
         yield return null;   // даём Awake построить панель
 
-        var buttons = Object.FindObjectsByType<DifficultyButtonFx>(FindObjectsSortMode.None);
+        var buttons = Object.FindObjectsByType<DifficultyButtonFx>();
         Assert.AreEqual(3, buttons.Length, "Ожидаются три кнопки сложности");
 
         // Кликаем по второй (Средняя — индекс 1).
@@ -116,7 +116,7 @@ public class DifficultySelectorTests
         go.AddComponent<DifficultySelector>();
         yield return null;
 
-        var buttons = Object.FindObjectsByType<DifficultyButtonFx>(FindObjectsSortMode.None);
+        var buttons = Object.FindObjectsByType<DifficultyButtonFx>();
         var first = System.Array.Find(buttons, b => b.index == 0);
         var second = System.Array.Find(buttons, b => b.index == 2);
 
@@ -183,7 +183,7 @@ public class DifficultySelectorTests
         go.AddComponent<DifficultySelector>();
         yield return null;
 
-        var buttons = Object.FindObjectsByType<DifficultyButtonFx>(FindObjectsSortMode.None);
+        var buttons = Object.FindObjectsByType<DifficultyButtonFx>();
         var hard = System.Array.Find(buttons, b => b.index == 2);
 
         // В тестовой сцене нет DifficultyManager — Select обязан уйти в ветку Warning,
@@ -242,7 +242,7 @@ public class DifficultySelectorTests
         yield return null;
         yield return null;
 
-        var buttons = Object.FindObjectsByType<DifficultyButtonFx>(FindObjectsSortMode.None);
+        var buttons = Object.FindObjectsByType<DifficultyButtonFx>();
         Assert.AreEqual(3, buttons.Length,
             "После закрытия «Что нового» на панели три кнопки сложности");
 

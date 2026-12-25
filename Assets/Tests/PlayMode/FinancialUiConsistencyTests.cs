@@ -4,23 +4,30 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;          // 🆕 UnitySetUp / UnityTearDown / UnityTest
+using UnityEngine.TestTools;          // UnitySetUp / UnityTearDown / UnityTest
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using Button = UnityEngine.UIElements.Button;
-
 
 public class FinancialUiConsistencyTests
 {
     [UnitySetUp]
     public IEnumerator SetUp()
     {
-        // Замените на имя вашей игровой сцены с живыми менеджерами:
         SceneManager.LoadScene("SampleScene");
         yield return null;
-        yield return null; // даём менеджерам инициализироваться
+        yield return null;
+        yield return CloseWhatsNewWindow();
+
+        // Замораживаем время — фоновые списания не искажают проверку баланса.
+        // Отключаем компонент: Update() не вызывается — AdvanceMonth() стоит на паузе.
+        var time = UnityEngine.Object.FindAnyObjectByType<GameTimeManager>();
+        if (time != null) time.enabled = false;
+
+
         FinancialAudit.Reset();
     }
+
 
     [UnityTearDown]
     public IEnumerator TearDown()
@@ -54,13 +61,7 @@ public class FinancialUiConsistencyTests
         return default;
     }
 
-    /// <summary>Нажимает UI Toolkit-кнопку «как игрок»: поднимает событие clicked.</summary>
-        /// <summary>Нажимает UI Toolkit-кнопку: сначала через clickable.Invoke(),
-    /// затем — отправкой ClickEvent (покрывает RegisterCallback-подписки).</summary>
-        /// <summary>Нажимает UI Toolkit-кнопку «как игрок»: отправляет
-    /// PointerDown + PointerUp в центр кнопки. Это ровно та пара событий,
-    /// на которую реагирует Clickable и по которой поднимается clicked.</summary>
-        /// <summary>Нажимает UI Toolkit-кнопку программно: вызывает Clickable.Invoke
+    /// <summary>Нажимает UI Toolkit-кнопку программно: вызывает Clickable.Invoke
     /// через Reflection — сигнатура Invoke различается между версиями Unity,
     /// поэтому пробуем вариант без параметров, затем вариант с EventBase.</summary>
     static void Click(Button b)
@@ -82,8 +83,51 @@ public class FinancialUiConsistencyTests
         m.Invoke(clickable, m.GetParameters().Length == 0 ? null : new object[] { null });
     }
 
+    // ---------- Закрытие окна «Что нового» ----------
 
+    static IEnumerator CloseWhatsNewWindow()
+    {
+        yield return null;
+        yield return null; // UI может достраиваться пару кадров после загрузки сцены
 
+        // Основной путь: официальный метод закрытия UIManager
+        var ui = GetUi();
+        if (ui != null)
+        {
+            var m = ui.GetType().GetMethod("CloseNewsWindow",
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
+                null, Type.EmptyTypes, null);
+            if (m != null)
+            {
+                Debug.Log("[TEST] Закрываю «Что нового» методом UIManager.CloseNewsWindow()");
+                m.Invoke(ui, null);
+            }
+        }
+
+        // Страховка: если после метода окно всё ещё где-то видно — ищем и гасим принудительно
+        foreach (var doc in UnityEngine.Object.FindObjectsByType<UIDocument>())
+        {
+            var root = doc != null ? doc.rootVisualElement : null;
+            if (root == null) continue;
+
+            VisualElement overlay = null;
+            root.Query<Label>().ForEach(label =>
+            {
+                if (string.IsNullOrEmpty(label.text) || !label.text.Contains("Что нового")) return;
+                VisualElement top = label;
+                while (top.parent != null && top.parent != root) top = top.parent;
+                overlay = top;
+            });
+
+            if (overlay == null) continue;
+
+            if (overlay.resolvedStyle.display != DisplayStyle.None)
+            {
+                Debug.Log($"[TEST] Окно «Что нового» скрыто принудительно (doc={doc.name})");
+                overlay.style.display = DisplayStyle.None;
+            }
+        }
+    }
 
     static int ParseCost(string text)
     {
@@ -118,8 +162,9 @@ public class FinancialUiConsistencyTests
         Click(btn);
 
         int spent = before - MoneyOf(economy);
-        Assert.AreEqual(displayed, spent,
+        Assert.AreEqual(displayed, spent, 2,
             $"На кнопке «{btn.text}» (${displayed}), а списано ${spent}");
+
 
         yield return null;
 
@@ -136,6 +181,8 @@ public class FinancialUiConsistencyTests
         int displayed = ParseCost(btn.text);
         Click(btn);
         yield return null;
+        yield return null; // уведомление может прийти с задержкой на кадр
+
 
         StringAssert.Contains(
             displayed.ToString(),

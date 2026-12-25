@@ -78,6 +78,25 @@ public class DifficultyManager : MonoBehaviour
         }
     }
 
+
+    /// <summary>
+    /// Множитель зарплат персонала по сложности.
+    /// Easy — дешевле, Hard — дороже.
+    /// </summary>
+    public float CurrentSalaryMultiplier
+    {
+        get
+        {
+            switch (CurrentDifficulty)
+            {
+                case DifficultyLevel.Easy:   return 0.6f;
+                case DifficultyLevel.Normal: return 1.0f;
+                case DifficultyLevel.Hard:   return 1.4f;
+                default:                     return 1.0f;
+            }
+        }
+    }
+
     public float CurrentDemandModifier
     {
         get
@@ -325,8 +344,9 @@ public class DifficultyManager : MonoBehaviour
         }
         else
         {
-            Debug.Log("События для Hard остановлены.");
+            Debug.Log($"События для Hard остановлены (сложность: {currentDifficulty}).");
         }
+
     }
 
     private IEnumerator EventLoop()
@@ -362,4 +382,6 @@ public class DifficultyManager : MonoBehaviour
         ui.UpdateCarCards();
         ui.ShowNotification(message);
     }
+
+    
 }

@@ -42,6 +42,10 @@ public class EconomyManager : MonoBehaviour
     private float productionDiscount = 0f;
     private int totalCarsSold = 0;
 
+    public int totalPartsSold;
+    public int totalPartsProduced;
+    public int totalOfficesOpened;
+
     private bool evSubsidyActive = false;
     private int evSubsidyMonthsLeft = 0;
     public bool IsEvSubsidyActive => evSubsidyActive;
@@ -58,6 +62,69 @@ public class EconomyManager : MonoBehaviour
     public float DesignBonus => DesignerCount * 0.05f;
     public float MarketingBonus => MarketerCount * 0.1f;
     public bool HasManager => ManagerCount > 0;
+
+    // ===== Базовые зарплаты (в месяц, до множителя сложности) =====
+    [Header("Базовые зарплаты (в месяц)")]
+    public int baseDesignerSalary = 30;
+    public int baseMarketerSalary = 30;
+    public int baseManagerSalary = 60;
+    public int baseEngineerSalary = 20;
+    public int baseScientistSalary = 120;
+
+    private float SalaryMultiplier
+    {
+        get
+        {
+            var dm = CarCompanyManager.Instance?.DifficultyManager;
+            return dm != null ? dm.CurrentSalaryMultiplier : 1f;
+        }
+    }
+
+    // ===== Зарплаты с учётом сложности =====
+    public int GetMonthlySalaryForDesigner()  => Mathf.RoundToInt(baseDesignerSalary * SalaryMultiplier);
+    public int GetMonthlySalaryForMarketer()  => Mathf.RoundToInt(baseMarketerSalary * SalaryMultiplier);
+    public int GetMonthlySalaryForManager()   => Mathf.RoundToInt(baseManagerSalary * SalaryMultiplier);
+    public int GetMonthlySalaryForEngineer()  => Mathf.RoundToInt(baseEngineerSalary * SalaryMultiplier);
+    public int GetMonthlySalaryForScientist() => Mathf.RoundToInt(baseScientistSalary * SalaryMultiplier);
+
+    /// <summary>Общая сумма зарплат за месяц.</summary>
+    public int GetTotalMonthlySalary()
+    {
+        int total = 0;
+        if (DesignerCount > 0)  total += DesignerCount  * GetMonthlySalaryForDesigner();
+        if (MarketerCount > 0)  total += MarketerCount  * GetMonthlySalaryForMarketer();
+        if (ManagerCount  > 0)  total += ManagerCount   * GetMonthlySalaryForManager();
+        if (EngineerCount > 0)  total += EngineerCount  * GetMonthlySalaryForEngineer();
+        if (ScientistCount > 0) total += ScientistCount * GetMonthlySalaryForScientist();
+        return total;
+    }
+
+    // ===== Регистраторы статистики для ачивок =====
+    // Вызываются из мест событий: продажа деталей — из PartsMarketManager/склада,
+    // производство — из метода производства, офисы — из InternationalManager.
+
+    /// <summary>Продано деталей. Вызывать из метода продажи партии.</summary>
+    public void RegisterPartsSold(int count)
+    {
+        if (count <= 0) return;
+        totalPartsSold += count;
+        CarCompanyManager.Instance?.AchievementManager?.UpdateProgress("partsSold", totalPartsSold);
+    }
+
+    /// <summary>Произведено деталей. Вызывать из метода производства.</summary>
+    public void RegisterPartsProduced(int count)
+    {
+        if (count <= 0) return;
+        totalPartsProduced += count;
+        CarCompanyManager.Instance?.AchievementManager?.UpdateProgress("partsProduced", totalPartsProduced);
+    }
+
+    /// <summary>Открыт офис. Вызывать из обработчика покупки офиса в InternationalManager.</summary>
+    public void RegisterOfficeOpened()
+    {
+        totalOfficesOpened++;
+        CarCompanyManager.Instance?.AchievementManager?.UpdateProgress("officesOpened", totalOfficesOpened);
+    }
 
     public void HireDesigner()
     {
@@ -155,6 +222,7 @@ public class EconomyManager : MonoBehaviour
         DesignerCount = 0;
         MarketerCount = 0;
         ManagerCount = 0;
+        ScientistCount = 0;
         PassiveIncome = 0;
         basePriceMultiplier = 1f;
         TemporaryPriceModifier = 1f;
@@ -165,12 +233,15 @@ public class EconomyManager : MonoBehaviour
         monthlyIncomeHistory.Clear();
         totalCarsSold = 0;
         monthlyIncome = 0;
+        totalPartsSold = 0;        // 🆕 статистика с нуля в новой партии
+        totalPartsProduced = 0;
+        totalOfficesOpened = 0;
         lastTaxYear = GameTimeManager.Instance != null ? GameTimeManager.Instance.currentYear : 2025;
         UpdatePassiveIncome();
-        OnMoneyChanged?.Invoke();
         yearlyIncome = 0;
         yearlyExpenses = 0;
         ApplyDifficultySettings(true);
+        OnMoneyChanged?.Invoke();
     }
 
     public void ActivateEvSubsidy(int months)
@@ -197,14 +268,13 @@ public class EconomyManager : MonoBehaviour
         Money -= amount;
         yearlyExpenses += amount;
 
-        // 🆕 Хук аудита для автотестов: фиксируем фактическое списание
+        // Хук аудита для автотестов: фиксируем фактическое списание
         FinancialAudit.LastSpend = amount;
         FinancialAudit.HasSpend = true;
 
         OnMoneyChanged?.Invoke();
         return true;
     }
-
 
     public void AddReputation(int amount)
     {
@@ -233,8 +303,7 @@ public class EconomyManager : MonoBehaviour
         PassiveIncome = (ConveyorLevel * 0.5f) + (EngineerCount * 0.3f);
     }
 
-        
-        /// <summary>
+    /// <summary>
     /// Единая цена улучшения конвейера. Используется и в UI, и при списании —
     /// чтобы надпись на кнопке и реальное списание никогда не расходились.
     /// </summary>
@@ -248,10 +317,8 @@ public class EconomyManager : MonoBehaviour
     {
         return Mathf.RoundToInt(100 * CostMultiplier * basePriceMultiplier);
     }
-    
-        
-    
-        public void BuyConveyorUpgrade()
+
+    public void BuyConveyorUpgrade()
     {
         int cost = GetConveyorUpgradeCost();
         if (SpendMoney(cost))
@@ -266,10 +333,6 @@ public class EconomyManager : MonoBehaviour
             CarCompanyManager.Instance?.UIManager?.ShowNotification($"Не хватает денег для улучшения конвейера (нужно ${cost})");
         }
     }
-
-
-
-
 
     public void HireScientist()
     {
@@ -297,7 +360,6 @@ public class EconomyManager : MonoBehaviour
         }
     }
 
-
     public void HireEngineer()
     {
         int cost = Mathf.RoundToInt((40 + EngineerCount * 15) * CostMultiplier * basePriceMultiplier);
@@ -316,12 +378,22 @@ public class EconomyManager : MonoBehaviour
 
     public void RecalculateModifiers(Technology[] technologies)
     {
+        // TODO: бонусы технологий (цена/стоимость/исследования) пока не входят в формулу —
+        // если они работали раньше, эффекты переехали в другое место; проверить при чистке.
         float priceMod = 1f;
         float costMod = 1f;
         float techCostMod = 1f;
-        TotalPriceModifier = priceMod * basePriceMultiplier * TemporaryPriceModifier * DiscountMultiplier;
-        CostMultiplier = costMod * basePriceMultiplier * TemporaryPriceModifier * DiscountMultiplier;
-        TechCostMultiplier = techCostMod * basePriceMultiplier * TemporaryPriceModifier * DiscountMultiplier * DifficultyTechCostMultiplier;
+
+        // Сложность — часть формулы, а не отдельный писатель поверх неё.
+        // Так RecalculateModifiers и ApplyDifficultySettings больше не воюют.
+        var dm = CarCompanyManager.Instance?.DifficultyManager;
+        float diffPrice = dm != null ? dm.CurrentPriceModifier : 1f;
+        float diffProdCost = dm != null ? dm.CurrentProductionCostModifier : 1f;
+        float diffTechCost = dm != null ? dm.CurrentResearchCostModifier : 1f;
+
+        TotalPriceModifier = priceMod * diffPrice * basePriceMultiplier * TemporaryPriceModifier * DiscountMultiplier;
+        CostMultiplier = costMod * diffProdCost * basePriceMultiplier * TemporaryPriceModifier * DiscountMultiplier;
+        TechCostMultiplier = techCostMod * diffTechCost * basePriceMultiplier * TemporaryPriceModifier * DiscountMultiplier * DifficultyTechCostMultiplier;
         TotalDemandModifier = 1f;
     }
 
@@ -382,7 +454,7 @@ public class EconomyManager : MonoBehaviour
     }
 
     // ==========================================
-    // 🎄 ЗИМНИЙ ЦЕНОВОЙ МОДИФИКАТОР
+    // ЗИМНИЙ ЦЕНОВОЙ МОДИФИКАТОР
     // ==========================================
 
     /// <summary>
@@ -456,10 +528,19 @@ public class EconomyManager : MonoBehaviour
         data.totalCarsSold = totalCarsSold;
         data.designerCount = DesignerCount;
         data.marketerCount = MarketerCount;
-        data.managerCount  = ManagerCount;
+        data.managerCount = ManagerCount;
         data.evSubsidyActive = evSubsidyActive;
         data.evSubsidyMonthsLeft = evSubsidyMonthsLeft;
         data.scientistCount = ScientistCount;
+
+        // Накопленные годовые суммы — без них налоги после загрузки посчитаются от нуля
+        data.yearlyIncome = yearlyIncome;
+        data.yearlyExpenses = yearlyExpenses;
+
+        // Статистика для достижений
+        data.totalPartsSold = totalPartsSold;
+        data.totalPartsProduced = totalPartsProduced;
+        data.totalOfficesOpened = totalOfficesOpened;
     }
 
     public void LoadFromSave(SaveData data)
@@ -475,14 +556,21 @@ public class EconomyManager : MonoBehaviour
         DiscountDuration = data.discountDuration;
         monthlyIncomeHistory = data.monthlyIncomeHistory ?? new List<float>();
         totalCarsSold = data.totalCarsSold;
-        monthlyIncome = 0;
-        OnMoneyChanged?.Invoke();
         DesignerCount = data.designerCount;
         MarketerCount = data.marketerCount;
-        ManagerCount  = data.managerCount;
+        ManagerCount = data.managerCount;
         evSubsidyActive = data.evSubsidyActive;
         evSubsidyMonthsLeft = data.evSubsidyMonthsLeft;
         ScientistCount = data.scientistCount;
+
+        yearlyIncome = data.yearlyIncome;
+        yearlyExpenses = data.yearlyExpenses;
+
+        totalPartsSold = data.totalPartsSold;
+        totalPartsProduced = data.totalPartsProduced;
+        totalOfficesOpened = data.totalOfficesOpened;
+
+        monthlyIncome = 0;
         OnMoneyChanged?.Invoke();
     }
 
@@ -494,6 +582,7 @@ public class EconomyManager : MonoBehaviour
         DesignerCount = 0;
         MarketerCount = 0;
         ManagerCount = 0;
+        ScientistCount = 0;
         Reputation = 50;
         PassiveIncome = 0;
         basePriceMultiplier = 1f;
@@ -505,6 +594,9 @@ public class EconomyManager : MonoBehaviour
         monthlyIncomeHistory.Clear();
         totalCarsSold = 0;
         monthlyIncome = 0;
+        totalPartsSold = 0;        // 🆕 статистика с нуля в новой партии
+        totalPartsProduced = 0;
+        totalOfficesOpened = 0;
         if (GameTimeManager.Instance != null)
             lastTaxYear = GameTimeManager.Instance.currentYear;
         evSubsidyActive = false;
@@ -536,11 +628,12 @@ public class EconomyManager : MonoBehaviour
         var dm = CarCompanyManager.Instance?.DifficultyManager;
         if (dm == null) return;
 
-        TotalPriceModifier = dm.CurrentPriceModifier;
-        CostMultiplier = dm.CurrentProductionCostModifier;
-        TechCostMultiplier = dm.CurrentResearchCostModifier;
         inflationRate = dm.CurrentInflationRate;
         StartMoney = dm.CurrentStartMoney;
+
+        // Ценовые и стоимостные модификаторы считает RecalculateModifiers —
+        // здесь им место не нужно, иначе два писателя дают разные значения.
+        RecalculateModifiers(null);
 
         if (isNewGame)
         {
@@ -559,6 +652,71 @@ public class EconomyManager : MonoBehaviour
     {
         if (GameTimeManager.Instance != null)
             GameTimeManager.Instance.OnMonthChanged -= OnMonthChanged;
+    }
+
+    /// <summary>
+    /// Выплачивает зарплату персоналу в начале каждого месяца.
+    /// При нехватке денег — платит что есть и увольняет одного случайного сотрудника.
+    /// </summary>
+    private void PayMonthlySalary()
+    {
+        int total = GetTotalMonthlySalary();
+        if (total <= 0) return;
+
+        double paid;
+        bool shortfall = false;
+
+        if (Money >= total)
+        {
+            Money -= total;
+            paid = total;
+            yearlyExpenses += total;
+        }
+        else
+        {
+            paid = Money;
+            Money = 0;
+            yearlyExpenses += paid;
+            shortfall = true;
+        }
+
+        OnMoneyChanged?.Invoke();
+
+        if (shortfall)
+        {
+            bool fired = FireRandomEmployee();
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"⚠️ Не хватило на зарплату (${total})! Уплачено ${paid:F0}." +
+                (fired ? " Один сотрудник уволен." : ""));
+        }
+        else
+        {
+            CarCompanyManager.Instance?.UIManager?.ShowNotification(
+                $"💼 Зарплата персоналу: ${total}");
+        }
+    }
+
+    /// <summary>Увольняет одного случайного сотрудника (при нехватке на зарплату).</summary>
+    private bool FireRandomEmployee()
+    {
+        var types = new List<int>();
+        if (DesignerCount > 0)  types.Add(0);
+        if (MarketerCount > 0)  types.Add(1);
+        if (ManagerCount > 0)   types.Add(2);
+        if (EngineerCount > 0)  types.Add(3);
+        if (ScientistCount > 0) types.Add(4);
+        if (types.Count == 0) return false;
+
+        int pick = types[UnityEngine.Random.Range(0, types.Count)];
+        switch (pick)
+        {
+            case 0: DesignerCount--;  break;
+            case 1: MarketerCount--;  break;
+            case 2: ManagerCount--;   break;
+            case 3: EngineerCount--;  UpdatePassiveIncome(); break;
+            case 4: ScientistCount--; break;
+        }
+        return true;
     }
 
     private void OnMonthChanged()
@@ -583,12 +741,16 @@ public class EconomyManager : MonoBehaviour
             monthlyIncomeHistory.RemoveAt(0);
         monthlyIncome = 0;
 
+        // Зарплата персоналу — ДО расчёта налога,
+        // чтобы декабрьская зарплата попала в годовой расход
+        PayMonthlySalary();
+
         if (GameTimeManager.Instance != null)
         {
             int month = GameTimeManager.Instance.currentMonth;
             int year = GameTimeManager.Instance.currentYear;
 
-            // 🎄 Уведомление о начале/конце зимы
+            // Уведомление о начале/конце зимы
             if (month == 12)
                 CarCompanyManager.Instance?.UIManager?.ShowNotification("❄ Началась зима! Внедорожники +15%, спорткары −10%");
             else if (month == 2)
@@ -617,7 +779,7 @@ public class EconomyManager : MonoBehaviour
                 OnMoneyChanged?.Invoke();
             }
         }
-
+        CarReviewManager.Instance?.OnMonthChanged();
         CarCompanyManager.Instance?.UIManager?.UpdateDateTimeDisplay();
         CarCompanyManager.Instance?.DemandManager?.UpdateDemand();
     }

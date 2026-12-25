@@ -4,9 +4,9 @@ using System.Collections.Generic;
 [Serializable]
 public class SaveData
 {
-
     public int scientistCount;
     public List<EngineDesignSaveData> createdEnginesData;   // (см. проблему 3)
+
     // ===== Обучение =====
     public int tutorialProgress;
     public bool tutorialCarsCompleted;
@@ -69,6 +69,9 @@ public class SaveData
     // ===== Достижения =====
     public List<AchievementProgress> achievementProgress;
 
+    // ===== Отзывы покупателей =====
+    public CarReviewsSaveData reviewsState;
+
     // ===== Конкуренты =====
     public List<CompetitorSaveData> competitors = new List<CompetitorSaveData>();
 
@@ -96,7 +99,8 @@ public class SaveData
     // ===== Бренд =====
     public string companyName;
     public string companyLogoPath;
-        // ===== Электромобили и инфраструктура =====
+
+    // ===== Электромобили и инфраструктура =====
     public bool evSubsidyActive;
     public int evSubsidyMonthsLeft;
     public List<InternationalManager.ChargingStation> chargingStations = new List<InternationalManager.ChargingStation>();
@@ -213,7 +217,6 @@ public class CompetitorSaveData
     public List<string> researchedTechs;
     public List<MarketingCampaign> activeCampaigns;
 }
-
 
 [Serializable]
 public class PlatformSaveData

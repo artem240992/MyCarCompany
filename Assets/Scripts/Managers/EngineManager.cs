@@ -60,6 +60,10 @@ public class EngineManager : MonoBehaviour
 
         bool wasNotDeveloped = engine.currentLevel == 0;
         engine.currentLevel++;
+        // Апгрейд реально произошёл: жалобы снимаем у всех машин с этим двигателем
+        foreach (var c in GetModelsUsingEngine(engine))
+            CarReviewManager.Instance?.ClearReliabilityComplaints(c.carName);
+
 
         if (wasNotDeveloped)
             CarCompanyManager.Instance?.UIManager?.ShowNotification(
